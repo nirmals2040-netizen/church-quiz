@@ -51,10 +51,10 @@ export default async function HomePage() {
           
           {/* Subtitle */}
           <p className="text-parchment/90 text-xl mb-4 font-serif italic">
-            &quot;I will harden Pharaoh&apos;s heart, and he will pursue them...&quot;
+            &quot;I AM WHO I AM&quot;
           </p>
           <p className="text-parchment/70 text-lg mb-8 font-serif">
-            Journey through the wilderness. Study God&apos;s Word. Compete for eternal glory.
+            Journey through the wilderness. Study God&apos;s Word.
           </p>
           
           {/* Call to action buttons */}
