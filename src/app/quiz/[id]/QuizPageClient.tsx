@@ -97,12 +97,18 @@ export function QuizPageClient({ quizId, questions, alreadySubmitted, previousAn
       )}
 
       {questions.map((q, qIndex) => (
-        <div key={q.id} className="card-parchment">
-          <div className="flex items-start gap-3 mb-4">
-            <span className="bg-burning-orange text-white w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0">
-              {qIndex + 1}
-            </span>
-            <h3 className="text-lg font-bold text-stone-800">{q.question_text}</h3>
+        <div key={q.id} className="card-parchment relative overflow-hidden transform transition-all duration-300 hover:shadow-2xl hover:-translate-y-1">
+          {/* Decorative fire glow */}
+          <div className="absolute top-0 right-0 w-24 h-24 bg-burning-orange/10 rounded-full blur-2xl" />
+          
+          <div className="relative z-10 flex items-start gap-4 mb-4">
+            <div className="relative flex-shrink-0">
+              <span className="bg-gradient-to-br from-burning-orange to-burning-red text-white w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm shadow-lg">
+                {qIndex + 1}
+              </span>
+              <div className="absolute -top-1 -right-1 w-3 h-3 bg-gold rounded-full animate-ping opacity-75" />
+            </div>
+            <h3 className="text-lg font-bold text-stone-800 pt-1">{q.question_text}</h3>
           </div>
 
           <div className="space-y-2 ml-11">
@@ -137,9 +143,18 @@ export function QuizPageClient({ quizId, questions, alreadySubmitted, previousAn
                       {isSelected ? '✓' : String.fromCharCode(65 + oIndex)}
                     </span>
                     <span className="text-stone-700">{option}</span>
-                    {submitted && isCorrect === true && <span className="ml-auto text-green-600">✓ Correct</span>}
-                    {submitted && isSelected && isCorrect === false && <span className="ml-auto text-red-600">✗ Wrong</span>}
-                  </div>
+              {submitted && isCorrect === true && (
+                <span className="ml-auto fire-correct">
+                  <span className="text-2xl">🔥</span>
+                  <span>Correct!</span>
+                </span>
+              )}
+              {submitted && isSelected && isCorrect === false && (
+                <span className="ml-auto text-red-600 flex items-center gap-2">
+                  <span className="text-xl">💨</span>
+                  <span>Wrong</span>
+                </span>
+              )}                  </div>
                 </button>
               );
             })}
@@ -148,33 +163,83 @@ export function QuizPageClient({ quizId, questions, alreadySubmitted, previousAn
       ))}
 
       {!submitted && (
-        <div className="text-center py-8">
+        <div className="text-center py-12 relative">
+          {/* Decorative fire effects */}
+          <div className="absolute top-0 left-1/4 w-20 h-20 bg-burning-orange/10 rounded-full blur-2xl animate-pulse" />
+          <div className="absolute top-0 right-1/4 w-16 h-16 bg-burning-red/10 rounded-full blur-2xl animate-pulse" style={{ animationDelay: '1s' }} />
+          
           <button
             onClick={handleSubmit}
             disabled={submitting || Object.keys(answers).length === 0}
-            className="btn-primary text-xl px-12 disabled:opacity-50"
+            className="btn-primary text-2xl px-16 py-5 disabled:opacity-50 transform hover:scale-110 transition-all relative overflow-hidden group"
           >
-            {submitting ? 'Submitting...' : '🏁 Submit Quiz'}
+            <span className="relative z-10 flex items-center gap-3">
+              {submitting ? (
+                <>
+                  <span className="animate-spin">⚡</span>
+                  <span>Sealing Your Answer...</span>
+                </>
+              ) : (
+                <>
+                  <span className="text-3xl group-hover:animate-bounce">🔥</span>
+                  <span>Seal Your Quest</span>
+                  <span className="text-3xl group-hover:animate-bounce" style={{ animationDelay: '0.2s' }}>🔥</span>
+                </>
+              )}
+            </span>
           </button>
-          <p className="text-stone-500 text-sm mt-2">You can only submit once!</p>
+          <p className="text-stone-600 text-sm mt-4 italic">⚠️ This seal cannot be broken - submit only once!</p>
         </div>
       )}
 
       {submitted && score !== null && (
-        <div className="card-dark text-center">
-          <span className="text-5xl">{score >= 20 ? '🏆' : score >= 10 ? '⭐' : '📖'}</span>
-          <h2 className="text-2xl font-display font-bold text-gold-gradient mt-4">Quiz Complete!</h2>
-          <p className="text-4xl font-bold text-gold mt-2">{score} points</p>
-          <div className="mt-6 flex gap-4 justify-center">
-            <a href={`/quiz/${quizId}/learnings`} className="btn-secondary">
-              ✉️ Share Learnings
-            </a>
-            <a href={`/quiz/${quizId}/crossword`} className="btn-primary">
-              🧩 Try Crossword
-            </a>
+        <div className="card-dark text-center relative overflow-hidden">
+          {/* Animated background effects */}
+          <div className="absolute inset-0 bg-gradient-to-br from-gold/5 via-transparent to-gold/5" />
+          <div className="absolute top-0 left-0 w-full h-full">
+            <div className="absolute top-10 left-10 w-2 h-2 bg-gold rounded-full animate-ping" />
+            <div className="absolute top-20 right-20 w-1.5 h-1.5 bg-gold rounded-full animate-ping" style={{ animationDelay: '1s' }} />
+            <div className="absolute bottom-16 left-1/4 w-1 h-1 bg-gold rounded-full animate-ping" style={{ animationDelay: '2s' }} />
+          </div>
+          
+          <div className="relative z-10">
+            <div className="relative inline-block">
+              <span className="text-7xl animate-bounce" style={{ animationDuration: '2s' }}>
+                {score >= 20 ? '🏆' : score >= 10 ? '⭐' : '📖'}
+              </span>
+              <div className="absolute -top-2 -right-2 text-3xl animate-spin" style={{ animationDuration: '3s' }}>✨</div>
+            </div>
+            
+            <h2 className="text-3xl font-display font-bold text-gold-gradient mt-6 mb-2">Quest Complete!</h2>
+            
+            <div className="flex items-center justify-center gap-4 my-6">
+              <div className="h-px w-20 bg-gradient-to-r from-transparent to-gold" />
+              <div className="relative">
+                <p className="text-6xl font-bold text-gold animate-pulse">{score}</p>
+                <div className="absolute -top-4 -right-8 text-2xl animate-bounce">🔥</div>
+              </div>
+              <p className="text-2xl text-gold/80">points</p>
+              <div className="h-px w-20 bg-gradient-to-l from-transparent to-gold" />
+            </div>
+            
+            <div className="mt-8 flex gap-4 justify-center flex-wrap">
+              <a href={`/quiz/${quizId}/learnings`} className="btn-secondary transform hover:scale-110 transition-all">
+                <span className="flex items-center gap-2">
+                  <span className="text-xl">✉️</span>
+                  <span>Share Team Wisdom</span>
+                </span>
+              </a>
+              <a href={`/quiz/${quizId}/crossword`} className="btn-primary transform hover:scale-110 transition-all">
+                <span className="flex items-center gap-2">
+                  <span className="text-xl">🧩</span>
+                  <span>Solve Sacred Puzzle</span>
+                </span>
+              </a>
+            </div>
           </div>
         </div>
       )}
     </div>
   );
 }
+
