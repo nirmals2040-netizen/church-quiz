@@ -33,13 +33,20 @@ export async function registerUser(formData: FormData) {
     return { error: 'Email already registered' };
   }
 
+  // Check if this is the first user (make them admin)
+  const userCount = await db.execute({
+    sql: 'SELECT COUNT(*) as count FROM users',
+    args: [],
+  });
+  const isFirstUser = (userCount.rows[0]?.count as number) === 0;
+
   // Hash password
   const passwordHash = await bcrypt.hash(password, 10);
 
-  // Create user
+  // Create user (first user becomes admin)
   const result = await db.execute({
-    sql: 'INSERT INTO users (name, email, password_hash, team_id) VALUES (?, ?, ?, ?)',
-    args: [name, email, passwordHash, teamId],
+    sql: 'INSERT INTO users (name, email, password_hash, team_id, is_admin) VALUES (?, ?, ?, ?, ?)',
+    args: [name, email, passwordHash, teamId, isFirstUser ? 1 : 0],
   });
 
   // Get the user with team info
