@@ -1,0 +1,373 @@
+import { createClient, Client } from '@libsql/client';
+
+let db: Client | null = null;
+
+export function getDb(): Client {
+  if (!db) {
+    const url = process.env.TURSO_DATABASE_URL || 'file:local.db';
+    const authToken = process.env.TURSO_AUTH_TOKEN || '';
+    
+    db = createClient({
+      url,
+      authToken: authToken || undefined,
+    });
+  }
+  return db;
+}
+
+export async function initDb() {
+  const db = getDb();
+
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS teams (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE,
+      color TEXT NOT NULL DEFAULT '#ff6b35',
+      total_score INTEGER NOT NULL DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      team_id INTEGER NOT NULL,
+      is_admin INTEGER NOT NULL DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (team_id) REFERENCES teams(id)
+    )
+  `);
+
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS quizzes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      passage_ref TEXT NOT NULL,
+      passage_text TEXT NOT NULL,
+      is_unlocked INTEGER NOT NULL DEFAULT 0,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS questions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      quiz_id INTEGER NOT NULL,
+      question_text TEXT NOT NULL,
+      options TEXT NOT NULL,
+      correct_options TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      FOREIGN KEY (quiz_id) REFERENCES quizzes(id)
+    )
+  `);
+
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS crossword_puzzles (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      quiz_id INTEGER NOT NULL UNIQUE,
+      puzzle_data TEXT NOT NULL,
+      FOREIGN KEY (quiz_id) REFERENCES quizzes(id)
+    )
+  `);
+
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS quiz_submissions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      quiz_id INTEGER NOT NULL,
+      score INTEGER NOT NULL,
+      answers TEXT NOT NULL,
+      submitted_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id),
+      FOREIGN KEY (quiz_id) REFERENCES quizzes(id),
+      UNIQUE(user_id, quiz_id)
+    )
+  `);
+
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS learnings (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      quiz_id INTEGER NOT NULL,
+      content TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id),
+      FOREIGN KEY (quiz_id) REFERENCES quizzes(id)
+    )
+  `);
+
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS crossword_progress (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      quiz_id INTEGER NOT NULL,
+      completed INTEGER NOT NULL DEFAULT 0,
+      progress_data TEXT NOT NULL DEFAULT '{}',
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id),
+      FOREIGN KEY (quiz_id) REFERENCES quizzes(id),
+      UNIQUE(user_id, quiz_id)
+    )
+  `);
+
+  // Seed default teams if none exist
+  const teamCount = await db.execute(`SELECT COUNT(*) as count FROM teams`);
+  if (teamCount.rows[0].count === 0) {
+    const defaultTeams = [
+      { name: 'Team Moses', color: '#ff6b35' },
+      { name: 'Team Aaron', color: '#1565c0' },
+      { name: 'Team Miriam', color: '#7b1fa2' },
+      { name: 'Team Joshua', color: '#2e7d32' },
+      { name: 'Team Caleb', color: '#c62828' },
+      { name: 'Team Bezalel', color: '#f57f17' },
+      { name: 'Team Deborah', color: '#00838f' },
+    ];
+    
+    for (const team of defaultTeams) {
+      await db.execute({
+        sql: 'INSERT INTO teams (name, color) VALUES (?, ?)',
+        args: [team.name, team.color],
+      });
+    }
+  }
+
+  // Seed quizzes if none exist
+  const quizCount = await db.execute(`SELECT COUNT(*) as count FROM quizzes`);
+  if (quizCount.rows[0].count === 0) {
+    const quizzes = [
+      {
+        title: 'Quiz 1: Slavery & The Call',
+        passage_ref: 'Exodus 1-4',
+        passage_text: 'These chapters cover Israel\'s slavery in Egypt, Moses\' birth and calling, and the burning bush encounter.',
+        sort_order: 1,
+      },
+      {
+        title: 'Quiz 2: Plagues & Passover',
+        passage_ref: 'Exodus 5-8',
+        passage_text: 'These chapters cover Moses confronting Pharaoh, the first plagues, and God\'s power displayed.',
+        sort_order: 2,
+      },
+      {
+        title: 'Quiz 3: The Final Plagues & Exodus',
+        passage_ref: 'Exodus 9-12',
+        passage_text: 'These chapters cover the remaining plagues, the institution of Passover, and Israel\'s departure from Egypt.',
+        sort_order: 3,
+      },
+      {
+        title: 'Quiz 4: Red Sea & Wilderness',
+        passage_ref: 'Exodus 13-16',
+        passage_text: 'These chapters cover the crossing of the Red Sea, songs of praise, and God\'s provision in the wilderness.',
+        sort_order: 4,
+      },
+      {
+        title: 'Quiz 5: Sinai & The Law',
+        passage_ref: 'Exodus 17-20',
+        passage_text: 'These chapters cover water from the rock, battle with Amalek, and the giving of the Ten Commandments at Mount Sinai.',
+        sort_order: 5,
+      },
+    ];
+
+    for (const quiz of quizzes) {
+      await db.execute({
+        sql: 'INSERT INTO quizzes (title, passage_ref, passage_text, sort_order, is_unlocked) VALUES (?, ?, ?, ?, 1)',
+        args: [quiz.title, quiz.passage_ref, quiz.passage_text, quiz.sort_order],
+      });
+    }
+
+    // Seed sample questions for Quiz 1
+    const sampleQuestions = [
+      {
+        quiz_id: 1,
+        question_text: 'Who was the Pharaoh that did not know Joseph?',
+        options: JSON.stringify(['A new king arose over Egypt', 'The same Pharaoh from Joseph\'s time', 'A king from Assyria', 'King Nebuchadnezzar']),
+        correct_options: JSON.stringify([0]),
+        sort_order: 1,
+      },
+      {
+        quiz_id: 1,
+        question_text: 'What did the Israelite midwives do when Pharaoh ordered them to kill baby boys?',
+        options: JSON.stringify(['They obeyed Pharaoh', 'They feared God and let the boys live', 'They fled Egypt', 'They hid in the desert']),
+        correct_options: JSON.stringify([1]),
+        sort_order: 2,
+      },
+      {
+        quiz_id: 1,
+        question_text: 'Where was Moses when he saw the burning bush?',
+        options: JSON.stringify(['In Egypt', 'At Mount Sinai (Horeb)', 'In Midian', 'In the desert of Shur']),
+        correct_options: JSON.stringify([1]),
+        sort_order: 3,
+      },
+      {
+        quiz_id: 1,
+        question_text: 'What sign did God give Moses first to show the people?',
+        options: JSON.stringify(['Water turning to blood', 'Staff turning into a snake', 'Hand becoming leprous', 'A voice from heaven']),
+        correct_options: JSON.stringify([1]),
+        sort_order: 4,
+      },
+      {
+        quiz_id: 1,
+        question_text: 'Who was appointed to speak for Moses?',
+        options: JSON.stringify(['Miriam', 'Joshua', 'Aaron', 'Hur']),
+        correct_options: JSON.stringify([2]),
+        sort_order: 5,
+      },
+      {
+        quiz_id: 1,
+        question_text: 'What happened when Moses returned to Egypt?',
+        options: JSON.stringify(['Pharaoh immediately let Israel go', 'Pharaoh increased the workload of Israel', 'The Israelites immediately believed', 'Moses was arrested']),
+        correct_options: JSON.stringify([1]),
+        sort_order: 6,
+      },
+      {
+        quiz_id: 1,
+        question_text: 'Which of these are among the ten plagues? (Select all that apply)',
+        options: JSON.stringify(['Water turned to blood', 'Fire from heaven', 'Frogs', 'Earthquake']),
+        correct_options: JSON.stringify([0, 2]),
+        sort_order: 7,
+      },
+      {
+        quiz_id: 1,
+        question_text: 'What was Moses\' initial excuse for not wanting to go to Pharaoh?',
+        options: JSON.stringify(['I am too old', 'I am not eloquent / slow of speech', 'I don\'t know the way', 'The people won\'t listen']),
+        correct_options: JSON.stringify([1]),
+        sort_order: 8,
+      },
+      {
+        quiz_id: 1,
+        question_text: 'How many sons did Jacob/Israel have who went to Egypt?',
+        options: JSON.stringify(['10', '12', '7', '70']),
+        correct_options: JSON.stringify([1]),
+        sort_order: 9,
+      },
+      {
+        quiz_id: 1,
+        question_text: 'What did God say His name was when Moses asked?',
+        options: JSON.stringify(['El Shaddai', 'I AM WHO I AM', 'Jehovah Jireh', 'The Almighty']),
+        correct_options: JSON.stringify([1]),
+        sort_order: 10,
+      },
+    ];
+
+    for (const q of sampleQuestions) {
+      await db.execute({
+        sql: 'INSERT INTO questions (quiz_id, question_text, options, correct_options, sort_order) VALUES (?, ?, ?, ?, ?)',
+        args: [q.quiz_id, q.question_text, q.options, q.correct_options, q.sort_order],
+      });
+    }
+
+    // Sample questions for Quiz 2 (Exodus 5-8)
+    const quiz2Questions = [
+      { quiz_id: 2, question_text: 'What did Pharaoh do after Moses asked him to let Israel go?', options: JSON.stringify(['He agreed immediately', 'He increased their workload', 'He imprisoned Moses', 'He fled Egypt']), correct_options: JSON.stringify([1]), sort_order: 1 },
+      { quiz_id: 2, question_text: 'What was the first plague?', options: JSON.stringify(['Frogs', 'Water turned to blood', 'Darkness', 'Locusts']), correct_options: JSON.stringify([1]), sort_order: 2 },
+      { quiz_id: 2, question_text: 'Which plagues did the magicians replicate? (Select all)', options: JSON.stringify(['Water to blood', 'Frogs', 'Gnats', 'Livestock disease']), correct_options: JSON.stringify([0, 1]), sort_order: 3 },
+      { quiz_id: 2, question_text: 'What happened when the magicians could not replicate a plague?', options: JSON.stringify(['They confessed God\'s power', 'Pharaoh still hardened his heart', 'They fled Egypt', 'They asked for more time']), correct_options: JSON.stringify([1]), sort_order: 4 },
+      { quiz_id: 2, question_text: 'How many plagues are described in Exodus 5-8?', options: JSON.stringify(['3', '5', '7', '10']), correct_options: JSON.stringify([2]), sort_order: 5 },
+      { quiz_id: 2, question_text: 'What sign did Aaron perform with his staff?', options: JSON.stringify(['Parted the Red Sea', 'Struck the ground for gnats', 'Brought water from a rock', 'Made the bush burn']), correct_options: JSON.stringify([1]), sort_order: 6 },
+      { quiz_id: 2, question_text: 'Who hardened Pharaoh\'s heart?', options: JSON.stringify(['Only Pharaoh', 'Only God', 'Both Pharaoh and God', 'Aaron']), correct_options: JSON.stringify([2]), sort_order: 7 },
+      { quiz_id: 2, question_text: 'What did God use the plagues to show?', options: JSON.stringify(['His power over Egyptian gods', 'That Moses was a great leader', 'That Egypt was weak', 'That Israel deserved freedom']), correct_options: JSON.stringify([0]), sort_order: 8 },
+      { quiz_id: 2, question_text: 'What was the plague of flies/gnats distinguished by?', options: JSON.stringify(['It only affected Egyptians', 'It spared Goshen where Israelites lived', 'It lasted only one day', 'It killed firstborn animals']), correct_options: JSON.stringify([1]), sort_order: 9 },
+      { quiz_id: 2, question_text: 'What did Moses say when Pharaoh asked for the plague to be removed?', options: JSON.stringify(['I will pray to God for you', 'The plague will stop by itself', 'Tomorrow, as you say', 'It cannot be removed']), correct_options: JSON.stringify([2]), sort_order: 10 },
+    ];
+
+    for (const q of quiz2Questions) {
+      await db.execute({
+        sql: 'INSERT INTO questions (quiz_id, question_text, options, correct_options, sort_order) VALUES (?, ?, ?, ?, ?)',
+        args: [q.quiz_id, q.question_text, q.options, q.correct_options, q.sort_order],
+      });
+    }
+
+    // Sample questions for Quiz 3 (Exodus 9-12)
+    const quiz3Questions = [
+      { quiz_id: 3, question_text: 'What was the plague that killed livestock?', options: JSON.stringify(['It killed all animals in Egypt', 'It only killed Israelite animals', 'It killed Egyptian livestock but not Israelite', 'It killed wild animals only']), correct_options: JSON.stringify([2]), sort_order: 1 },
+      { quiz_id: 3, question_text: 'What did God send that caused painful boils?', options: JSON.stringify(['Fire from heaven', 'Ashes from a furnace', 'Poisonous snakes', 'Contaminated water']), correct_options: JSON.stringify([1]), sort_order: 2 },
+      { quiz_id: 3, question_text: 'What was unique about the plague of darkness?', options: JSON.stringify(['It lasted 3 days', 'Israelites had light', 'Both A and B', 'Pharaoh could still see']), correct_options: JSON.stringify([2]), sort_order: 3 },
+      { quiz_id: 3, question_text: 'What did the Israelites do on the night of Passover?', options: JSON.stringify(['Ate unleavened bread', 'Applied lamb\'s blood to doorposts', 'Stood ready to leave', 'All of the above']), correct_options: JSON.stringify([3]), sort_order: 4 },
+      { quiz_id: 3, question_text: 'What does "Passover" mean?', options: JSON.stringify(['God passed over Egypt', 'God passed over houses with blood', 'Israelites passed through the sea', 'The angel passed over the land']), correct_options: JSON.stringify([1]), sort_order: 5 },
+      { quiz_id: 3, question_text: 'How many Israelites approximately left Egypt?', options: JSON.stringify(['About 100,000', 'About 600,000 men plus families', 'About 2 million total', 'About 50,000']), correct_options: JSON.stringify([1]), sort_order: 6 },
+      { quiz_id: 3, question_text: 'What did the Israelites take with them from Egypt?', options: JSON.stringify(['Silver and gold from Egyptians', 'Only their livestock', 'Nothing', 'Weapons']), correct_options: JSON.stringify([0]), sort_order: 7 },
+      { quiz_id: 3, question_text: 'How long had Israel been in Egypt?', options: JSON.stringify(['100 years', '215 years', '430 years', '500 years']), correct_options: JSON.stringify([2]), sort_order: 8 },
+      { quiz_id: 3, question_text: 'What institution did God establish at Passover?', options: JSON.stringify(['The Sabbath', 'The Passover memorial/feast', 'The priesthood', 'Circumcision']), correct_options: JSON.stringify([1]), sort_order: 9 },
+      { quiz_id: 3, question_text: 'What happened to the Egyptian firstborn?', options: JSON.stringify(['They were spared', 'They all died', 'They fled with Israel', 'They were imprisoned']), correct_options: JSON.stringify([1]), sort_order: 10 },
+    ];
+
+    for (const q of quiz3Questions) {
+      await db.execute({
+        sql: 'INSERT INTO questions (quiz_id, question_text, options, correct_options, sort_order) VALUES (?, ?, ?, ?, ?)',
+        args: [q.quiz_id, q.question_text, q.options, q.correct_options, q.sort_order],
+      });
+    }
+
+    // Sample questions for Quiz 4 (Exodus 13-16)
+    const quiz4Questions = [
+      { quiz_id: 4, question_text: 'What guided the Israelites during the day?', options: JSON.stringify(['A cloud', 'A pillar of fire', 'Angels', 'The ark of the covenant']), correct_options: JSON.stringify([0]), sort_order: 1 },
+      { quiz_id: 4, question_text: 'What guided them at night?', options: JSON.stringify(['Stars', 'A pillar of fire', 'Moonlight', 'Torches']), correct_options: JSON.stringify([1]), sort_order: 2 },
+      { quiz_id: 4, question_text: 'Which sea did Israel cross?', options: JSON.stringify(['Dead Sea', 'Mediterranean Sea', 'Red Sea (Sea of Reeds)', 'Sea of Galilee']), correct_options: JSON.stringify([2]), sort_order: 3 },
+      { quiz_id: 4, question_text: 'What happened to Pharaoh\'s army?', options: JSON.stringify(['They retreated', 'They were drowned in the sea', 'They surrendered', 'They fled to Ethiopia']), correct_options: JSON.stringify([1]), sort_order: 4 },
+      { quiz_id: 4, question_text: 'Who led Israel in song after crossing?', options: JSON.stringify(['Moses', 'Miriam', 'Aaron', 'Joshua']), correct_options: JSON.stringify([0]), sort_order: 5 },
+      { quiz_id: 4, question_text: 'What food did God provide in the wilderness?', options: JSON.stringify(['Manna and quail', 'Only manna', 'Only quail', 'Bread and fish']), correct_options: JSON.stringify([0]), sort_order: 6 },
+      { quiz_id: 4, question_text: 'How often did manna appear?', options: JSON.stringify(['Every morning except Sabbath', 'Once a week', 'Only when they prayed', 'Every evening']), correct_options: JSON.stringify([0]), sort_order: 7 },
+      { quiz_id: 4, question_text: 'What did the Israelites complain about first in the wilderness?', options: JSON.stringify(['No food', 'No water', 'No shelter', 'No leadership']), correct_options: JSON.stringify([1]), sort_order: 8 },
+      { quiz_id: 4, question_text: 'What does "Marah" mean?', options: JSON.stringify(['Sweet', 'Bitter', 'Peace', 'Strength']), correct_options: JSON.stringify([1]), sort_order: 9 },
+      { quiz_id: 4, question_text: 'What did God tell Israel to collect on the 6th day?', options: JSON.stringify(['Double portion of manna', 'Extra water', 'More quail', 'Wood for Sabbath']), correct_options: JSON.stringify([0]), sort_order: 10 },
+    ];
+
+    for (const q of quiz4Questions) {
+      await db.execute({
+        sql: 'INSERT INTO questions (quiz_id, question_text, options, correct_options, sort_order) VALUES (?, ?, ?, ?, ?)',
+        args: [q.quiz_id, q.question_text, q.options, q.correct_options, q.sort_order],
+      });
+    }
+
+    // Sample questions for Quiz 5 (Exodus 17-20)
+    const quiz5Questions = [
+      { quiz_id: 5, question_text: 'Where did Moses strike the rock for water?', options: JSON.stringify(['Sinai', 'Rephidim (Massah/Meribah)', 'Horeb', 'Kadesh']), correct_options: JSON.stringify([1]), sort_order: 1 },
+      { quiz_id: 5, question_text: 'Who held up Moses\' hands during the battle with Amalek?', options: JSON.stringify(['Joshua alone', 'Aaron and Hur', 'Caleb and Joshua', 'Aaron alone']), correct_options: JSON.stringify([1]), sort_order: 2 },
+      { quiz_id: 5, question_text: 'Who led the Israelite army against Amalek?', options: JSON.stringify(['Moses', 'Aaron', 'Joshua', 'Caleb']), correct_options: JSON.stringify([2]), sort_order: 3 },
+      { quiz_id: 5, question_text: 'Who came to meet Moses at Mount Sinai?', options: JSON.stringify(['Pharaoh', 'Jethro (Moses\' father-in-law)', 'King of Edom', 'The elders of Moab']), correct_options: JSON.stringify([1]), sort_order: 4 },
+      { quiz_id: 5, question_text: 'What advice did Jethro give Moses?', options: JSON.stringify(['To return to Midian', 'To appoint judges over smaller groups', 'To build an altar', 'To fight the Amalekites']), correct_options: JSON.stringify([1]), sort_order: 5 },
+      { quiz_id: 5, question_text: 'On which day did God come down on Mount Sinai?', options: JSON.stringify(['First day', 'Third day', 'Seventh day', 'Fortieth day']), correct_options: JSON.stringify([1]), sort_order: 6 },
+      { quiz_id: 5, question_text: 'How many commandments did God give?', options: JSON.stringify(['5', '7', '10', '12']), correct_options: JSON.stringify([2]), sort_order: 7 },
+      { quiz_id: 5, question_text: 'Which is the first commandment?', options: JSON.stringify(['Love your neighbor', 'You shall have no other gods before me', 'Remember the Sabbath', 'Honor your parents']), correct_options: JSON.stringify([1]), sort_order: 8 },
+      { quiz_id: 5, question_text: 'What did the people do when they heard God\'s voice?', options: JSON.stringify(['They cheered', 'They trembled with fear', 'They ran away', 'They sang']), correct_options: JSON.stringify([1]), sort_order: 9 },
+      { quiz_id: 5, question_text: 'What did Moses do after receiving the commandments?', options: JSON.stringify(['He wrote them on stone', 'He went back up the mountain for 40 days', 'He celebrated with the people', 'He returned to Egypt']), correct_options: JSON.stringify([1]), sort_order: 10 },
+    ];
+
+    for (const q of quiz5Questions) {
+      await db.execute({
+        sql: 'INSERT INTO questions (quiz_id, question_text, options, correct_options, sort_order) VALUES (?, ?, ?, ?, ?)',
+        args: [q.quiz_id, q.question_text, q.options, q.correct_options, q.sort_order],
+      });
+    }
+
+    // Seed a simple crossword for Quiz 1
+    const crosswordData = {
+      across: [
+        { clue: 'Moses saw this burning but not consumed', answer: 'BUSH', number: 1, row: 0, col: 0, direction: 'across' },
+        { clue: 'Moses\' brother who spoke for him', answer: 'AARON', number: 3, row: 2, col: 0, direction: 'across' },
+        { clue: 'The river that turned to blood', answer: 'NILE', number: 5, row: 4, col: 1, direction: 'across' },
+      ],
+      down: [
+        { clue: 'God said "I ___ WHO I AM"', answer: 'AM', number: 2, row: 0, col: 2, direction: 'down' },
+        { clue: 'Moses\' sister who watched over him', answer: 'MIRIAM', number: 4, row: 0, col: 4, direction: 'down' },
+      ],
+      grid: [
+        ['B', 'U', 'A', '', 'M'],
+        ['U', '', 'M', '', 'I'],
+        ['A', 'A', 'R', 'O', 'N'],
+        ['S', '', '', '', ''],
+        ['N', 'I', 'L', 'E', ''],
+      ],
+    };
+
+    await db.execute({
+      sql: 'INSERT INTO crossword_puzzles (quiz_id, puzzle_data) VALUES (?, ?)',
+      args: [1, JSON.stringify(crosswordData)],
+    });
+  }
+
+  return db;
+}

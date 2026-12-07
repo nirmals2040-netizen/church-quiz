@@ -1,0 +1,390 @@
+'use server';
+
+import { getDb, initDb } from '@/lib/db';
+import { createToken, SessionUser } from '@/lib/auth';
+import { cookies } from 'next/headers';
+import bcrypt from 'bcryptjs';
+import { revalidatePath } from 'next/cache';
+
+export async function registerUser(formData: FormData) {
+  await initDb();
+  const db = getDb();
+  
+  const name = formData.get('name') as string;
+  const email = formData.get('email') as string;
+  const password = formData.get('password') as string;
+  const teamId = parseInt(formData.get('teamId') as string);
+
+  if (!name || !email || !password || !teamId) {
+    return { error: 'All fields are required' };
+  }
+
+  if (password.length < 6) {
+    return { error: 'Password must be at least 6 characters' };
+  }
+
+  // Check if email already exists
+  const existing = await db.execute({
+    sql: 'SELECT id FROM users WHERE email = ?',
+    args: [email],
+  });
+
+  if (existing.rows.length > 0) {
+    return { error: 'Email already registered' };
+  }
+
+  // Hash password
+  const passwordHash = await bcrypt.hash(password, 10);
+
+  // Create user
+  const result = await db.execute({
+    sql: 'INSERT INTO users (name, email, password_hash, team_id) VALUES (?, ?, ?, ?)',
+    args: [name, email, passwordHash, teamId],
+  });
+
+  // Get the user with team info
+  const user = await db.execute({
+    sql: `SELECT u.id, u.name, u.email, u.team_id, u.is_admin, t.name as team_name 
+          FROM users u JOIN teams t ON u.team_id = t.id 
+          WHERE u.id = ?`,
+    args: [Number(result.lastInsertRowid)],
+  });
+
+  const userData = user.rows[0];
+  
+  const sessionUser: SessionUser = {
+    id: Number(userData.id),
+    name: userData.name as string,
+    email: userData.email as string,
+    team_id: Number(userData.team_id),
+    team_name: userData.team_name as string,
+    is_admin: (userData.is_admin as number) === 1,
+  };
+
+  const token = await createToken(sessionUser);
+  
+  const cookieStore = cookies();
+  cookieStore.set('quiz_session', token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: 60 * 60 * 24 * 7, // 7 days
+    path: '/',
+  });
+
+  revalidatePath('/');
+  return { success: true };
+}
+
+export async function loginUser(formData: FormData) {
+  await initDb();
+  const db = getDb();
+  
+  const email = formData.get('email') as string;
+  const password = formData.get('password') as string;
+
+  if (!email || !password) {
+    return { error: 'Email and password are required' };
+  }
+
+  const result = await db.execute({
+    sql: `SELECT u.id, u.name, u.email, u.password_hash, u.team_id, u.is_admin, t.name as team_name 
+          FROM users u JOIN teams t ON u.team_id = t.id 
+          WHERE u.email = ?`,
+    args: [email],
+  });
+
+  if (result.rows.length === 0) {
+    return { error: 'Invalid email or password' };
+  }
+
+  const user = result.rows[0];
+  const isValid = await bcrypt.compare(password, user.password_hash as string);
+
+  if (!isValid) {
+    return { error: 'Invalid email or password' };
+  }
+
+  const sessionUser: SessionUser = {
+    id: user.id as number,
+    name: user.name as string,
+    email: user.email as string,
+    team_id: user.team_id as number,
+    team_name: user.team_name as string,
+    is_admin: (user.is_admin as number) === 1,
+  };
+
+  const token = await createToken(sessionUser);
+  
+  const cookieStore = cookies();
+  cookieStore.set('quiz_session', token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: 60 * 60 * 24 * 7,
+    path: '/',
+  });
+
+  revalidatePath('/');
+  return { success: true };
+}
+
+export async function logoutUser() {
+  const cookieStore = cookies();
+  cookieStore.delete('quiz_session');
+  revalidatePath('/');
+}
+
+export async function submitQuiz(quizId: number, answers: Record<number, number[]>) {
+  await initDb();
+  const db = getDb();
+  
+  const { requireAuth } = await import('@/lib/auth');
+  let session: SessionUser;
+  try {
+    session = await requireAuth();
+  } catch {
+    return { error: 'You must be logged in' };
+  }
+
+  // Check if already submitted
+  const existing = await db.execute({
+    sql: 'SELECT id FROM quiz_submissions WHERE user_id = ? AND quiz_id = ?',
+    args: [session.id, quizId],
+  });
+
+  if (existing.rows.length > 0) {
+    return { error: 'You have already submitted this quiz' };
+  }
+
+  // Get questions with correct answers
+  const questions = await db.execute({
+    sql: 'SELECT id, correct_options FROM questions WHERE quiz_id = ? ORDER BY sort_order',
+    args: [quizId],
+  });
+
+  // Score: +4 per correct question, -2 per wrong question
+  let score = 0;
+  for (const q of questions.rows) {
+    const correctOptions = JSON.parse(q.correct_options as string) as number[];
+    const userAnswers = answers[q.id as number] || [];
+    
+    // Per question: +4 if exactly matches, -2 otherwise
+    const isCorrect = correctOptions.length === userAnswers.length && 
+      correctOptions.every(opt => userAnswers.includes(opt)) &&
+      userAnswers.every(opt => correctOptions.includes(opt));
+    
+    if (isCorrect) {
+      score += 4;
+    } else if (userAnswers.length > 0) {
+      score -= 2;
+    }
+  }
+
+  // Save submission
+  await db.execute({
+    sql: 'INSERT INTO quiz_submissions (user_id, quiz_id, score, answers) VALUES (?, ?, ?, ?)',
+    args: [session.id, quizId, score, JSON.stringify(answers)],
+  });
+
+  // Update team score
+  await db.execute({
+    sql: 'UPDATE teams SET total_score = total_score + ? WHERE id = ?',
+    args: [score, session.team_id],
+  });
+
+  revalidatePath('/');
+  return { success: true, score };
+}
+
+export async function saveLearning(quizId: number, content: string) {
+  await initDb();
+  const db = getDb();
+  
+  const { requireAuth } = await import('@/lib/auth');
+  let session: SessionUser;
+  try {
+    session = await requireAuth();
+  } catch {
+    return { error: 'You must be logged in' };
+  }
+
+  if (!content.trim()) {
+    return { error: 'Learning content cannot be empty' };
+  }
+
+  await db.execute({
+    sql: 'INSERT INTO learnings (user_id, quiz_id, content) VALUES (?, ?, ?)',
+    args: [session.id, quizId, content.trim()],
+  });
+
+  revalidatePath(`/quiz/${quizId}/learnings`);
+  return { success: true };
+}
+
+export async function saveCrosswordProgress(quizId: number, progressData: string, completed: boolean) {
+  await initDb();
+  const db = getDb();
+  
+  const { requireAuth } = await import('@/lib/auth');
+  let session: SessionUser;
+  try {
+    session = await requireAuth();
+  } catch {
+    return { error: 'You must be logged in' };
+  }
+
+  // Upsert progress
+  const existing = await db.execute({
+    sql: 'SELECT id FROM crossword_progress WHERE user_id = ? AND quiz_id = ?',
+    args: [session.id, quizId],
+  });
+
+  if (existing.rows.length > 0) {
+    await db.execute({
+      sql: 'UPDATE crossword_progress SET progress_data = ?, completed = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND quiz_id = ?',
+      args: [progressData, completed ? 1 : 0, session.id, quizId],
+    });
+  } else {
+    await db.execute({
+      sql: 'INSERT INTO crossword_progress (user_id, quiz_id, completed, progress_data) VALUES (?, ?, ?, ?)',
+      args: [session.id, quizId, completed ? 1 : 0, progressData],
+    });
+  }
+
+  return { success: true };
+}
+
+// Admin actions
+export async function adminToggleQuiz(quizId: number, unlocked: boolean) {
+  await initDb();
+  const db = getDb();
+  
+  const { requireAdmin } = await import('@/lib/auth');
+  try {
+    await requireAdmin();
+  } catch {
+    return { error: 'Admin access required' };
+  }
+
+  await db.execute({
+    sql: 'UPDATE quizzes SET is_unlocked = ? WHERE id = ?',
+    args: [unlocked ? 1 : 0, quizId],
+  });
+
+  revalidatePath('/admin');
+  revalidatePath('/');
+  return { success: true };
+}
+
+export async function adminResetUser(userId: number) {
+  await initDb();
+  const db = getDb();
+  
+  const { requireAdmin } = await import('@/lib/auth');
+  try {
+    await requireAdmin();
+  } catch {
+    return { error: 'Admin access required' };
+  }
+
+  // Get user's submissions to subtract scores
+  const submissions = await db.execute({
+    sql: 'SELECT quiz_id, score FROM quiz_submissions WHERE user_id = ?',
+    args: [userId],
+  });
+
+  let totalScoreToSubtract = 0;
+  for (const sub of submissions.rows) {
+    totalScoreToSubtract += sub.score as number;
+  }
+
+  // Get user's team
+  const user = await db.execute({
+    sql: 'SELECT team_id FROM users WHERE id = ?',
+    args: [userId],
+  });
+
+  if (user.rows.length > 0) {
+    await db.execute({
+      sql: 'UPDATE teams SET total_score = total_score - ? WHERE id = ?',
+      args: [totalScoreToSubtract, user.rows[0].team_id],
+    });
+  }
+
+  // Delete submissions and learnings
+  await db.execute({ sql: 'DELETE FROM quiz_submissions WHERE user_id = ?', args: [userId] });
+  await db.execute({ sql: 'DELETE FROM learnings WHERE user_id = ?', args: [userId] });
+  await db.execute({ sql: 'DELETE FROM crossword_progress WHERE user_id = ?', args: [userId] });
+
+  revalidatePath('/admin');
+  return { success: true };
+}
+
+export async function adminUpdateQuiz(quizId: number, data: { title?: string; passage_ref?: string; passage_text?: string }) {
+  await initDb();
+  const db = getDb();
+  
+  const { requireAdmin } = await import('@/lib/auth');
+  try {
+    await requireAdmin();
+  } catch {
+    return { error: 'Admin access required' };
+  }
+
+  if (data.title) {
+    await db.execute({ sql: 'UPDATE quizzes SET title = ? WHERE id = ?', args: [data.title, quizId] });
+  }
+  if (data.passage_ref) {
+    await db.execute({ sql: 'UPDATE quizzes SET passage_ref = ? WHERE id = ?', args: [data.passage_ref, quizId] });
+  }
+  if (data.passage_text) {
+    await db.execute({ sql: 'UPDATE quizzes SET passage_text = ? WHERE id = ?', args: [data.passage_text, quizId] });
+  }
+
+  revalidatePath('/admin');
+  return { success: true };
+}
+
+export async function adminAddQuestion(quizId: number, questionText: string, options: string[], correctOptions: number[]) {
+  await initDb();
+  const db = getDb();
+  
+  const { requireAdmin } = await import('@/lib/auth');
+  try {
+    await requireAdmin();
+  } catch {
+    return { error: 'Admin access required' };
+  }
+
+  const maxOrder = await db.execute({
+    sql: 'SELECT MAX(sort_order) as max_order FROM questions WHERE quiz_id = ?',
+    args: [quizId],
+  });
+
+  const nextOrder = ((maxOrder.rows[0].max_order as number) || 0) + 1;
+
+  await db.execute({
+    sql: 'INSERT INTO questions (quiz_id, question_text, options, correct_options, sort_order) VALUES (?, ?, ?, ?, ?)',
+    args: [quizId, questionText, JSON.stringify(options), JSON.stringify(correctOptions), nextOrder],
+  });
+
+  revalidatePath('/admin');
+  return { success: true };
+}
+
+export async function adminDeleteQuestion(questionId: number) {
+  await initDb();
+  const db = getDb();
+  
+  const { requireAdmin } = await import('@/lib/auth');
+  try {
+    await requireAdmin();
+  } catch {
+    return { error: 'Admin access required' };
+  }
+
+  await db.execute({ sql: 'DELETE FROM questions WHERE id = ?', args: [questionId] });
+  revalidatePath('/admin');
+  return { success: true };
+}

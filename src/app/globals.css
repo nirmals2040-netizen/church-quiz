@@ -1,0 +1,79 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-parchment text-stone-800 font-serif;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-gradient-to-r from-burning-orange to-burning-red text-white px-6 py-3 rounded-lg font-bold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300;
+  }
+  
+  .btn-secondary {
+    @apply bg-gradient-to-r from-sea-blue to-sea-light text-white px-6 py-3 rounded-lg font-bold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300;
+  }
+  
+  .card-parchment {
+    @apply bg-gradient-to-br from-parchment to-sand border-2 border-desert rounded-xl shadow-lg p-6;
+  }
+  
+  .card-dark {
+    @apply bg-stone-800 text-parchment border-2 border-gold-dark rounded-xl shadow-lg p-6;
+  }
+
+  .glow-bush {
+    animation: glow 2s ease-in-out infinite alternate;
+  }
+
+  .text-gold-gradient {
+    @apply bg-gradient-to-r from-gold to-gold-dark bg-clip-text text-transparent;
+  }
+}
+
+/* Envelope styles */
+.envelope-container {
+  perspective: 1000px;
+}
+
+.envelope-flap {
+  transform-origin: top;
+  transition: transform 0.6s ease-out;
+}
+
+.envelope-open .envelope-flap {
+  transform: rotateX(180deg);
+}
+
+/* Crossword styles */
+.crossword-cell {
+  @apply w-10 h-10 border-2 border-stone-600 text-center font-bold text-lg uppercase;
+}
+
+.crossword-cell-black {
+  @apply bg-stone-800;
+}
+
+.crossword-cell-active {
+  @apply bg-yellow-100 border-sea-blue;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-sand;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-desert rounded-full;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-desert-dark;
+}
