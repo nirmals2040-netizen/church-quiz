@@ -70,49 +70,97 @@ export default async function QuizPage({ params }: { params: { id: string } }) {
 
       {/* Passage Section */}
       <section className="max-w-4xl mx-auto px-4 py-8">
-        <div className="card-parchment mb-8 relative overflow-hidden">
-          <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-burning-orange via-gold to-burning-orange" />
-          <div className="flex items-center gap-3 mb-4">
-            <span className="text-3xl">📜</span>
-            <div>
-              <h1 className="text-2xl font-display font-bold text-stone-800">{quizData.title as string}</h1>
-              <p className="text-stone-600">📖 {quizData.passage_ref as string}</p>
+        {/* Ancient Scroll Container */}
+        <div className="card-parchment-scroll mb-8 relative overflow-hidden transform transition-all duration-500 hover:shadow-3xl">
+          {/* Burning bush glow effect */}
+          <div className="absolute -top-10 -right-10 w-40 h-40 bg-burning-orange/20 rounded-full blur-3xl animate-glow" />
+          <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-burning-red/10 rounded-full blur-3xl animate-pulse" />
+          
+          {/* Scroll header */}
+          <div className="relative z-10 flex items-center gap-4 mb-6 pt-4">
+            <div className="relative">
+              <span className="text-5xl">📜</span>
+              <div className="absolute -top-1 -right-1 w-4 h-4 bg-burning-orange rounded-full animate-ping opacity-75" />
+            </div>
+            <div className="flex-1">
+              <h1 className="text-3xl font-display font-bold text-stone-800 mb-1">{quizData.title as string}</h1>
+              <div className="flex items-center gap-2">
+                <div className="h-px flex-1 bg-gradient-to-r from-desert to-transparent" />
+                <p className="text-stone-600 font-serif italic">📖 {quizData.passage_ref as string}</p>
+                <div className="h-px flex-1 bg-gradient-to-l from-desert to-transparent" />
+              </div>
             </div>
           </div>
-          <div className="bg-white/50 rounded-lg p-6 border border-desert/30">
-            <p className="text-stone-700 leading-relaxed text-lg font-serif">
+          
+          {/* Sacred text area */}
+          <div className="relative z-10 bg-gradient-to-br from-white/60 via-parchment/40 to-white/60 rounded-lg p-8 border-2 border-desert/40 shadow-inner">
+            {/* Decorative corners */}
+            <div className="absolute top-2 left-2 text-2xl text-desert/30">❧</div>
+            <div className="absolute top-2 right-2 text-2xl text-desert/30 rotate-180">❧</div>
+            <div className="absolute bottom-2 left-2 text-2xl text-desert/30 rotate-180">❧</div>
+            <div className="absolute bottom-2 right-2 text-2xl text-desert/30">❧</div>
+            
+            <p className="text-stone-700 leading-relaxed text-lg font-serif text-center italic">
               {quizData.passage_text as string}
             </p>
-            <div className="mt-4 pt-4 border-t border-desert/20">
-              <p className="text-sm text-stone-500 italic">
-                📖 Read the full passage in your Bible or on{' '}
+          </div>
+          
+          {/* Bible reference footer */}
+          <div className="relative z-10 mt-6 pt-4 border-t-2 border-desert/30">
+            <div className="flex items-center justify-center gap-3">
+              <span className="text-desert">✦</span>
+              <p className="text-sm text-stone-600 italic text-center">
+                Read the full passage in your Bible or on{' '}
                 <a 
                   href={`https://www.biblegateway.com/passage/?search=Exodus+${(quizData.passage_ref as string).match(/\d+/)?.[0]}&version=NIV`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-sea-blue hover:underline"
+                  className="text-sea-blue hover:text-sea-light hover:underline font-bold transition-colors"
                 >
-                  BibleGateway (NIV)
+                  BibleGateway (NIV) ↗
                 </a>
               </p>
+              <span className="text-desert">✦</span>
             </div>
           </div>
         </div>
 
         {/* Quiz Section */}
         {alreadySubmitted ? (
-          <div className="card-parchment text-center">
-            <span className="text-5xl">✅</span>
-            <h2 className="text-2xl font-display font-bold text-stone-800 mt-4">Quiz Completed!</h2>
-            <p className="text-4xl font-bold text-gold-dark mt-2">Score: {previousScore}</p>
-            <p className="text-stone-600 mt-2">You can review your answers below.</p>
+          <div className="card-parchment-scroll text-center relative overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-br from-gold/10 via-transparent to-gold/10" />
+            <div className="relative z-10 pt-4 pb-4">
+              <div className="relative inline-block">
+                <span className="text-6xl">🏆</span>
+                <div className="absolute -top-2 -right-2 w-6 h-6 bg-gold rounded-full animate-ping opacity-75" />
+              </div>
+              <h2 className="text-3xl font-display font-bold text-stone-800 mt-4 mb-2">Quest Complete!</h2>
+              <div className="flex items-center justify-center gap-4 my-4">
+                <div className="h-px w-16 bg-gradient-to-r from-transparent to-gold" />
+                <p className="text-5xl font-bold text-gold-dark animate-pulse">🔥 {previousScore} pts</p>
+                <div className="h-px w-16 bg-gradient-to-l from-transparent to-gold" />
+              </div>
+              <p className="text-stone-600 italic">Review your sacred knowledge below</p>
+            </div>
           </div>
         ) : (
-          <div className="card-parchment">
-            <h2 className="text-2xl font-display font-bold text-stone-800 mb-2">📝 Quiz Time!</h2>
-            <p className="text-stone-600 mb-6">
-              +4 points for each correct answer, −2 for each wrong answer. Select all correct options.
-            </p>
+          <div className="card-parchment-scroll relative overflow-hidden">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-burning-orange/10 rounded-full blur-2xl animate-pulse" />
+            <div className="relative z-10 pt-4 pb-4">
+              <div className="flex items-center gap-3 mb-3">
+                <span className="text-4xl animate-bounce">🔥</span>
+                <h2 className="text-3xl font-display font-bold text-stone-800">The Trial Begins!</h2>
+              </div>
+              <div className="flex items-center gap-2 my-3">
+                <div className="flex-1 h-px bg-gradient-to-r from-burning-orange to-transparent" />
+                <span className="text-burning-orange">⚔️</span>
+                <div className="flex-1 h-px bg-gradient-to-l from-burning-orange to-transparent" />
+              </div>
+              <p className="text-stone-700 text-center font-serif italic">
+                +4 points for each correct answer • −2 for each wrong answer<br/>
+                <span className="text-sm text-stone-500">Select all correct options to earn the full reward</span>
+              </p>
+            </div>
           </div>
         )}
 
@@ -133,3 +181,4 @@ export default async function QuizPage({ params }: { params: { id: string } }) {
     </main>
   );
 }
+
