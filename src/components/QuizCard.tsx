@@ -11,27 +11,58 @@ interface QuizCardProps {
 
 export function QuizCard({ id, title, passageRef, isUnlocked, isSubmitted, score }: QuizCardProps) {
   return (
-    <div className={`card-parchment-scroll relative overflow-hidden transition-all duration-500 hover:shadow-3xl hover:-translate-y-2 hover:rotate-1
-      ${!isUnlocked ? 'opacity-60 grayscale' : ''} ${isSubmitted ? 'ring-4 ring-gold ring-opacity-50' : ''}`}>
+    <div className={`relative overflow-hidden transition-all duration-500 hover:shadow-3xl hover:-translate-y-2 hover:rotate-1
+      ${!isUnlocked ? 'transform' : ''} ${isSubmitted ? 'ring-4 ring-gold ring-opacity-50' : ''}
+      ${isUnlocked ? 'card-parchment-scroll' : 'bg-gradient-to-br from-stone-700 via-stone-800 to-stone-900 border-4 border-stone-600 rounded-xl shadow-2xl p-6'}`}>
       
       {/* Decorative corner with fire glow */}
-      <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-burning-orange/20 via-burning-red/10 to-transparent animate-pulse" />
+      {isUnlocked && (
+        <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-burning-orange/20 via-burning-red/10 to-transparent animate-pulse" />
+      )}
       
       {/* Sand particles effect */}
-      <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-        <div className="absolute w-1 h-1 bg-desert/30 rounded-full top-10 left-20 animate-float" />
-        <div className="absolute w-1 h-1 bg-desert/30 rounded-full top-32 left-40 animate-float" style={{ animationDelay: '1s' }} />
-        <div className="absolute w-1 h-1 bg-desert/30 rounded-full top-20 left-60 animate-float" style={{ animationDelay: '2s' }} />
-      </div>
+      {isUnlocked && (
+        <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
+          <div className="absolute w-1 h-1 bg-desert/30 rounded-full top-10 left-20 animate-float" />
+          <div className="absolute w-1 h-1 bg-desert/30 rounded-full top-32 left-40 animate-float" style={{ animationDelay: '1s' }} />
+          <div className="absolute w-1 h-1 bg-desert/30 rounded-full top-20 left-60 animate-float" style={{ animationDelay: '2s' }} />
+        </div>
+      )}
       
       {!isUnlocked && (
-        <div className="absolute inset-0 flex items-center justify-center bg-stone-900/60 backdrop-blur-sm z-10">
-          <div className="text-center">
-            <span className="text-5xl mb-2 block">🔒</span>
-            <p className="text-parchment mt-2 font-bold text-lg">Sealed Scroll</p>
-            <p className="text-parchment/60 text-sm">Complete previous quest to unlock</p>
+        <>
+          {/* Dark stone texture overlay */}
+          <div className="absolute inset-0 bg-gradient-to-br from-stone-900/90 via-stone-800/80 to-stone-900/90" />
+          
+          {/* Chains effect */}
+          <div className="absolute inset-0 pointer-events-none overflow-hidden">
+            <div className="absolute top-4 left-4 text-4xl opacity-30 animate-pulse">⛓️</div>
+            <div className="absolute top-4 right-4 text-4xl opacity-30 animate-pulse" style={{ animationDelay: '1s' }}>⛓️</div>
+            <div className="absolute bottom-4 left-4 text-4xl opacity-30 animate-pulse" style={{ animationDelay: '0.5s' }}>⛓️</div>
+            <div className="absolute bottom-4 right-4 text-4xl opacity-30 animate-pulse" style={{ animationDelay: '1.5s' }}>⛓️</div>
           </div>
-        </div>
+          
+          {/* Mysterious glow */}
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 bg-purple-900/20 rounded-full blur-3xl animate-pulse" />
+          
+          {/* Content overlay */}
+          <div className="relative z-10 flex items-center justify-center min-h-[200px]">
+            <div className="text-center">
+              <div className="relative inline-block mb-4">
+                <span className="text-6xl block animate-bounce" style={{ animationDuration: '3s' }}>🔒</span>
+                <div className="absolute -top-2 -right-2 text-2xl animate-ping">✨</div>
+              </div>
+              <h3 className="text-2xl font-display font-bold text-stone-300 mb-2">Sealed Scroll</h3>
+              <div className="flex items-center gap-2 my-3">
+                <div className="h-px w-12 bg-gradient-to-r from-transparent to-stone-500" />
+                <span className="text-stone-500 text-xl">⚔️</span>
+                <div className="h-px w-12 bg-gradient-to-l from-transparent to-stone-500" />
+              </div>
+              <p className="text-stone-400 text-sm italic">Complete the previous quest</p>
+              <p className="text-stone-500 text-xs mt-1">to break the seal</p>
+            </div>
+          </div>
+        </>
       )}
 
       <div className="relative z-0 pt-4 pb-4">
@@ -88,4 +119,5 @@ export function QuizCard({ id, title, passageRef, isUnlocked, isSubmitted, score
     </div>
   );
 }
+
 
