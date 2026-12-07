@@ -1,7 +1,7 @@
 'use client';
 
 import { submitQuiz } from '@/lib/actions';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 interface Question {
@@ -26,7 +26,10 @@ export function QuizPageClient({ quizId, questions, alreadySubmitted, previousAn
   const [submitted, setSubmitted] = useState(alreadySubmitted);
   const [score, setScore] = useState<number | null>(previousScore);
   const [error, setError] = useState('');
+  const [timeLeft, setTimeLeft] = useState(300);
+  const autoSubmitStarted = useRef(false);
   const router = useRouter();
+  const hasTenQuestions = questions.length === 10;
 
   const toggleOption = (questionId: number, optionIndex: number) => {
     if (submitted) return;
@@ -53,12 +56,13 @@ export function QuizPageClient({ quizId, questions, alreadySubmitted, previousAn
     return s;
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = useCallback(async () => {
+    if (submitting || submitted) return;
     setSubmitting(true);
     setError('');
-    
+
     const result = await submitQuiz(quizId, answers);
-    
+
     if (result.error) {
       setError(result.error);
       setSubmitting(false);
@@ -66,9 +70,10 @@ export function QuizPageClient({ quizId, questions, alreadySubmitted, previousAn
       setSubmitted(true);
       setScore(result.score!);
       setSubmitting(false);
+      localStorage.removeItem(`quiz_deadline_${quizId}`);
       router.refresh();
     }
-  };
+  }, [answers, quizId, router, submitted, submitting]);
 
   const isOptionCorrect = (questionId: number, optionIndex: number) => {
     if (!submitted) return null;
@@ -81,11 +86,44 @@ export function QuizPageClient({ quizId, questions, alreadySubmitted, previousAn
     return userAnswers.includes(optionIndex);
   };
 
+  useEffect(() => {
+    if (submitted || !hasTenQuestions) return;
+
+    const deadlineKey = `quiz_deadline_${quizId}`;
+    const storedDeadline = Number(localStorage.getItem(deadlineKey));
+    const deadline = storedDeadline > Date.now()
+      ? storedDeadline
+      : Date.now() + (5 * 60 * 1000);
+
+    if (!storedDeadline || storedDeadline <= Date.now()) {
+      localStorage.setItem(deadlineKey, String(deadline));
+    }
+
+    const updateTimer = () => {
+      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setTimeLeft(remaining);
+
+      if (remaining === 0 && !autoSubmitStarted.current) {
+        autoSubmitStarted.current = true;
+        handleSubmit();
+      }
+    };
+
+    updateTimer();
+    const timer = window.setInterval(updateTimer, 1000);
+    return () => window.clearInterval(timer);
+  }, [quizId, submitted, hasTenQuestions, handleSubmit]);
+
   return (
     <div className="mt-6 space-y-6">
       {!submitted && (
         <div className="sticky top-0 z-50 bg-stone-800 text-parchment rounded-lg px-4 py-3 shadow-lg flex items-center justify-between">
           <span className="font-bold">📊 Answered: {calculateLiveScore()} / {questions.length}</span>
+          {hasTenQuestions && (
+            <span className={`font-bold tabular-nums ${timeLeft <= 60 ? 'text-red-300 animate-pulse' : 'text-gold'}`}>
+              ⏱️ {String(Math.floor(timeLeft / 60)).padStart(2, '0')}:{String(timeLeft % 60).padStart(2, '0')}
+            </span>
+          )}
           <span className="text-sm text-parchment/60">+4 correct | −2 wrong</span>
         </div>
       )}
