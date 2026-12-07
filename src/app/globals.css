@@ -10,15 +10,98 @@
 
 @layer components {
   .btn-primary {
-    @apply bg-gradient-to-r from-burning-orange to-burning-red text-white px-6 py-3 rounded-lg font-bold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300;
+    @apply bg-gradient-to-r from-burning-orange to-burning-red text-white px-6 py-3 rounded-lg font-bold shadow-lg hover:shadow-2xl transform hover:scale-105 transition-all duration-300 relative overflow-hidden;
+  }
+  
+  .btn-primary::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(circle, rgba(255,255,255,0.3) 0%, transparent 70%);
+    animation: shimmer 3s infinite;
   }
   
   .btn-secondary {
-    @apply bg-gradient-to-r from-sea-blue to-sea-light text-white px-6 py-3 rounded-lg font-bold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300;
+    @apply bg-gradient-to-r from-sea-blue to-sea-light text-white px-6 py-3 rounded-lg font-bold shadow-lg hover:shadow-2xl transform hover:scale-105 transition-all duration-300;
   }
   
   .card-parchment {
-    @apply bg-gradient-to-br from-parchment to-sand border-2 border-desert rounded-xl shadow-lg p-6;
+    @apply bg-gradient-to-br from-parchment via-parchment to-sand border-4 border-desert rounded-xl shadow-2xl p-6 relative overflow-hidden;
+    background-image: 
+      repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(139, 105, 20, 0.03) 2px,
+        rgba(139, 105, 20, 0.03) 4px
+      ),
+      linear-gradient(135deg, #f5e6c8 0%, #e8d5a3 100%);
+  }
+  
+  .card-parchment::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: 
+      radial-gradient(ellipse at top left, rgba(255, 215, 0, 0.1) 0%, transparent 50%),
+      radial-gradient(ellipse at bottom right, rgba(139, 105, 20, 0.1) 0%, transparent 50%);
+    pointer-events: none;
+  }
+  
+  .card-parchment-scroll {
+    @apply bg-gradient-to-br from-parchment via-parchment to-sand border-4 border-desert rounded-xl shadow-2xl p-6 relative;
+    background-image: 
+      repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(139, 105, 20, 0.03) 2px,
+        rgba(139, 105, 20, 0.03) 4px
+      ),
+      linear-gradient(135deg, #f5e6c8 0%, #e8d5a3 100%);
+    box-shadow: 
+      0 10px 40px rgba(139, 105, 20, 0.3),
+      inset 0 2px 10px rgba(255, 255, 255, 0.5),
+      inset 0 -2px 10px rgba(139, 105, 20, 0.2);
+  }
+  
+  .card-parchment-scroll::before,
+  .card-parchment-scroll::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 20px;
+    background: linear-gradient(to right, 
+      #8b6914 0%, 
+      #c4a265 10%, 
+      #8b6914 20%, 
+      #c4a265 30%, 
+      #8b6914 40%, 
+      #c4a265 50%, 
+      #8b6914 60%, 
+      #c4a265 70%, 
+      #8b6914 80%, 
+      #c4a265 90%, 
+      #8b6914 100%
+    );
+    border-radius: 50%;
+  }
+  
+  .card-parchment-scroll::before {
+    top: -10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+  }
+  
+  .card-parchment-scroll::after {
+    bottom: -10px;
+    box-shadow: 0 -2px 10px rgba(0,0,0,0.3);
   }
   
   .card-dark {
@@ -32,6 +115,39 @@
   .text-gold-gradient {
     @apply bg-gradient-to-r from-gold to-gold-dark bg-clip-text text-transparent;
   }
+  
+  .fire-correct {
+    @apply text-burning-orange font-bold flex items-center gap-2;
+    animation: fireFlicker 0.5s ease-in-out infinite alternate;
+  }
+  
+  .desert-wind {
+    animation: desertWind 20s linear infinite;
+  }
+  
+  .smoke-rise {
+    animation: smokeRise 3s ease-out infinite;
+  }
+}
+
+@keyframes shimmer {
+  0% { transform: translateX(-100%) translateY(-100%) rotate(45deg); }
+  100% { transform: translateX(100%) translateY(100%) rotate(45deg); }
+}
+
+@keyframes fireFlicker {
+  0% { transform: scale(1) rotate(-2deg); opacity: 1; }
+  100% { transform: scale(1.1) rotate(2deg); opacity: 0.9; }
+}
+
+@keyframes desertWind {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+@keyframes smokeRise {
+  0% { transform: translateY(0) scale(1); opacity: 0.6; }
+  100% { transform: translateY(-50px) scale(1.5); opacity: 0; }
 }
 
 /* Envelope styles */
