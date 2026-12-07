@@ -51,7 +51,7 @@ export async function registerUser(formData: FormData) {
 
   // Get the user with team info
   const user = await db.execute({
-    sql: `SELECT u.id, u.name, u.email, u.team_id, u.is_admin, t.name as team_name 
+    sql: `SELECT u.id, u.name, u.email, u.team_id, u.is_admin, u.team_role, t.name as team_name 
           FROM users u JOIN teams t ON u.team_id = t.id 
           WHERE u.id = ?`,
     args: [Number(result.lastInsertRowid)],
@@ -66,6 +66,7 @@ export async function registerUser(formData: FormData) {
     team_id: Number(userData.team_id),
     team_name: userData.team_name as string,
     is_admin: (userData.is_admin as number) === 1,
+    team_role: (userData.team_role as 'member' | 'captain' | 'vice-captain') || 'member',
   };
 
   const token = await createToken(sessionUser);
@@ -95,7 +96,7 @@ export async function loginUser(formData: FormData) {
   }
 
   const result = await db.execute({
-    sql: `SELECT u.id, u.name, u.email, u.password_hash, u.team_id, u.is_admin, t.name as team_name 
+    sql: `SELECT u.id, u.name, u.email, u.password_hash, u.team_id, u.is_admin, u.team_role, t.name as team_name 
           FROM users u JOIN teams t ON u.team_id = t.id 
           WHERE u.email = ?`,
     args: [email],
@@ -119,6 +120,7 @@ export async function loginUser(formData: FormData) {
     team_id: user.team_id as number,
     team_name: user.team_name as string,
     is_admin: (user.is_admin as number) === 1,
+    team_role: (user.team_role as 'member' | 'captain' | 'vice-captain') || 'member',
   };
 
   const token = await createToken(sessionUser);
@@ -393,5 +395,30 @@ export async function adminDeleteQuestion(questionId: number) {
 
   await db.execute({ sql: 'DELETE FROM questions WHERE id = ?', args: [questionId] });
   revalidatePath('/admin');
+  return { success: true };
+}
+
+export async function adminSetTeamRole(userId: number, role: 'member' | 'captain' | 'vice-captain') {
+  await initDb();
+  const db = getDb();
+
+  const { requireAdmin } = await import('@/lib/auth');
+  try {
+    await requireAdmin();
+  } catch {
+    return { error: 'Admin access required' };
+  }
+
+  if (!['member', 'captain', 'vice-captain'].includes(role)) {
+    return { error: 'Invalid team role' };
+  }
+
+  await db.execute({
+    sql: 'UPDATE users SET team_role = ? WHERE id = ?',
+    args: [role, userId],
+  });
+
+  revalidatePath('/admin');
+  revalidatePath('/team-progress');
   return { success: true };
 }

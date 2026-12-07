@@ -123,6 +123,11 @@ export default async function HomePage() {
             <Link href="/leaderboard" className="bg-sea-blue/20 border border-sea-light rounded-lg px-4 py-2 hover:bg-sea-blue/30 transition">
               🏆 Leaderboard
             </Link>
+            {(['captain', 'vice-captain'].includes(session.team_role) || session.is_admin) && (
+              <Link href="/team-progress" className="bg-gold/20 border border-gold/50 rounded-lg px-4 py-2 hover:bg-gold/30 transition">
+                📋 Team Progress
+              </Link>
+            )}
             {session.is_admin && (
               <Link href="/admin" className="bg-burning-orange/20 border border-burning-orange rounded-lg px-4 py-2 hover:bg-burning-orange/30 transition">
                 ⚙️ Admin

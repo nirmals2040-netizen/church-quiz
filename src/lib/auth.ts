@@ -10,6 +10,7 @@ export interface SessionUser {
   team_id: number;
   team_name: string;
   is_admin: boolean;
+  team_role: 'member' | 'captain' | 'vice-captain';
 }
 
 export async function createToken(user: SessionUser): Promise<string> {

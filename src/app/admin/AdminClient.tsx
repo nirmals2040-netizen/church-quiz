@@ -1,6 +1,6 @@
 'use client';
 
-import { adminToggleQuiz, adminResetUser, adminAddQuestion, adminDeleteQuestion } from '@/lib/actions';
+import { adminToggleQuiz, adminResetUser, adminAddQuestion, adminDeleteQuestion, adminSetTeamRole } from '@/lib/actions';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -20,6 +20,7 @@ interface User {
   team_id: number;
   team_name: string;
   is_admin: boolean;
+  team_role: 'member' | 'captain' | 'vice-captain';
   quiz_count: number;
   total_score: number;
 }
@@ -81,6 +82,11 @@ export function AdminClient({ quizzes, users, teams }: Props) {
   const handleDeleteQuestion = async (questionId: number) => {
     if (!confirm('Are you sure you want to delete this question?')) return;
     await adminDeleteQuestion(questionId);
+    router.refresh();
+  };
+
+  const handleSetTeamRole = async (userId: number, role: 'member' | 'captain' | 'vice-captain') => {
+    await adminSetTeamRole(userId, role);
     router.refresh();
   };
 
@@ -207,6 +213,7 @@ export function AdminClient({ quizzes, users, teams }: Props) {
                   <th className="text-left py-3 px-2 text-stone-600 font-bold">Name</th>
                   <th className="text-left py-3 px-2 text-stone-600 font-bold">Email</th>
                   <th className="text-left py-3 px-2 text-stone-600 font-bold">Team</th>
+                  <th className="text-left py-3 px-2 text-stone-600 font-bold">Team Role</th>
                   <th className="text-left py-3 px-2 text-stone-600 font-bold">Quizzes</th>
                   <th className="text-left py-3 px-2 text-stone-600 font-bold">Score</th>
                   <th className="text-left py-3 px-2 text-stone-600 font-bold">Actions</th>
@@ -221,6 +228,17 @@ export function AdminClient({ quizzes, users, teams }: Props) {
                     </td>
                     <td className="py-3 px-2 text-stone-600">{user.email}</td>
                     <td className="py-3 px-2 text-stone-600">{user.team_name}</td>
+                    <td className="py-3 px-2">
+                      <select
+                        value={user.team_role}
+                        onChange={e => handleSetTeamRole(user.id, e.target.value as 'member' | 'captain' | 'vice-captain')}
+                        className="bg-white border border-stone-300 rounded-lg px-2 py-1 text-sm text-stone-700"
+                      >
+                        <option value="member">Member</option>
+                        <option value="vice-captain">Vice-captain</option>
+                        <option value="captain">Captain</option>
+                      </select>
+                    </td>
                     <td className="py-3 px-2 text-stone-600">{user.quiz_count}</td>
                     <td className="py-3 px-2 text-gold-dark font-bold">{user.total_score}</td>
                     <td className="py-3 px-2">

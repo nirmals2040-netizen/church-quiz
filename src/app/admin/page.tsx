@@ -19,7 +19,7 @@ export default async function AdminPage() {
   });
 
   const users = await db.execute({
-    sql: `SELECT u.id, u.name, u.email, u.team_id, u.is_admin, t.name as team_name,
+    sql: `SELECT u.id, u.name, u.email, u.team_id, u.is_admin, u.team_role, t.name as team_name,
           (SELECT COUNT(*) FROM quiz_submissions WHERE user_id = u.id) as quiz_count,
           (SELECT COALESCE(SUM(score), 0) FROM quiz_submissions WHERE user_id = u.id) as total_score
           FROM users u 
@@ -72,6 +72,7 @@ export default async function AdminPage() {
             team_id: u.team_id as number,
             team_name: u.team_name as string,
             is_admin: (u.is_admin as number) === 1,
+            team_role: (u.team_role as 'member' | 'captain' | 'vice-captain') || 'member',
             quiz_count: u.quiz_count as number,
             total_score: u.total_score as number,
           }))}

@@ -5,7 +5,7 @@ export function middleware(request: NextRequest) {
   const session = request.cookies.get('quiz_session');
   
   // Protected routes
-  const protectedPaths = ['/quiz', '/leaderboard', '/admin'];
+  const protectedPaths = ['/quiz', '/leaderboard', '/admin', '/team-progress'];
   const isProtected = protectedPaths.some(path => request.nextUrl.pathname.startsWith(path));
   
   if (isProtected && !session) {
@@ -25,5 +25,6 @@ export const config = {
     '/quiz/:path*',
     '/leaderboard',
     '/admin',
+    '/team-progress',
   ],
 };

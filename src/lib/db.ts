@@ -36,10 +36,17 @@ export async function initDb() {
       password_hash TEXT NOT NULL,
       team_id INTEGER NOT NULL,
       is_admin INTEGER NOT NULL DEFAULT 0,
+      team_role TEXT NOT NULL DEFAULT 'member',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (team_id) REFERENCES teams(id)
     )
   `);
+
+  // Add team_role to databases created before role support was introduced.
+  const userColumns = await db.execute(`PRAGMA table_info(users)`);
+  if (!userColumns.rows.some(column => column.name === 'team_role')) {
+    await db.execute(`ALTER TABLE users ADD COLUMN team_role TEXT NOT NULL DEFAULT 'member'`);
+  }
 
   await db.execute(`
     CREATE TABLE IF NOT EXISTS quizzes (
