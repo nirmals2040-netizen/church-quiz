@@ -18,9 +18,10 @@ interface Props {
   previousAnswers: Record<number, number[]> | null;
   previousScore: number | null;
   correctAnswers: Record<number, number[]>;
+  deadlineMs: number | null;
 }
 
-export function QuizPageClient({ quizId, questions, alreadySubmitted, previousAnswers, previousScore, correctAnswers }: Props) {
+export function QuizPageClient({ quizId, questions, alreadySubmitted, previousAnswers, previousScore, correctAnswers, deadlineMs }: Props) {
   const [answers, setAnswers] = useState<Record<number, number[]>>(previousAnswers || {});
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(alreadySubmitted);
@@ -56,12 +57,12 @@ export function QuizPageClient({ quizId, questions, alreadySubmitted, previousAn
     return s;
   };
 
-  const handleSubmit = useCallback(async () => {
+  const handleSubmit = useCallback(async (timedOut = false) => {
     if (submitting || submitted) return;
     setSubmitting(true);
     setError('');
 
-    const result = await submitQuiz(quizId, answers);
+    const result = await submitQuiz(quizId, answers, timedOut);
 
     if (result.error) {
       setError(result.error);
@@ -70,10 +71,8 @@ export function QuizPageClient({ quizId, questions, alreadySubmitted, previousAn
       setSubmitted(true);
       setScore(result.score!);
       setSubmitting(false);
-      localStorage.removeItem(`quiz_deadline_${quizId}`);
-      router.refresh();
     }
-  }, [answers, quizId, router, submitted, submitting]);
+  }, [answers, quizId, submitted, submitting]);
 
   const isOptionCorrect = (questionId: number, optionIndex: number) => {
     if (!submitted) return null;
@@ -87,17 +86,9 @@ export function QuizPageClient({ quizId, questions, alreadySubmitted, previousAn
   };
 
   useEffect(() => {
-    if (submitted || !hasTenQuestions) return;
+    if (submitted || !hasTenQuestions || !deadlineMs) return;
 
-    const deadlineKey = `quiz_deadline_${quizId}`;
-    const storedDeadline = Number(localStorage.getItem(deadlineKey));
-    const deadline = storedDeadline > Date.now()
-      ? storedDeadline
-      : Date.now() + (5 * 60 * 1000);
-
-    if (!storedDeadline || storedDeadline <= Date.now()) {
-      localStorage.setItem(deadlineKey, String(deadline));
-    }
+    const deadline = deadlineMs;
 
     const updateTimer = () => {
       const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
@@ -105,19 +96,19 @@ export function QuizPageClient({ quizId, questions, alreadySubmitted, previousAn
 
       if (remaining === 0 && !autoSubmitStarted.current) {
         autoSubmitStarted.current = true;
-        handleSubmit();
+        handleSubmit(true);
       }
     };
 
     updateTimer();
     const timer = window.setInterval(updateTimer, 1000);
     return () => window.clearInterval(timer);
-  }, [quizId, submitted, hasTenQuestions, handleSubmit]);
+  }, [quizId, submitted, hasTenQuestions, handleSubmit, deadlineMs]);
 
   return (
     <div className="mt-6 space-y-6">
       {!submitted && (
-        <div className="sticky top-0 z-50 bg-stone-800 text-parchment rounded-lg px-4 py-3 shadow-lg flex items-center justify-between">
+        <div className="sticky top-0 z-50 bg-stone-800 text-parchment rounded-lg px-3 sm:px-4 py-3 shadow-lg flex flex-wrap items-center justify-between gap-2">
           <span className="font-bold">📊 Answered: {calculateLiveScore()} / {questions.length}</span>
           {hasTenQuestions && (
             <span className={`font-bold tabular-nums ${timeLeft <= 60 ? 'text-red-300 animate-pulse' : 'text-gold'}`}>
@@ -149,7 +140,7 @@ export function QuizPageClient({ quizId, questions, alreadySubmitted, previousAn
             <h3 className="text-lg font-bold text-stone-800 pt-1">{q.question_text}</h3>
           </div>
 
-          <div className="space-y-2 ml-11">
+          <div className="space-y-2 sm:ml-11">
             {q.options.map((option, oIndex) => {
               const isSelected = isOptionSelectedByUser(q.id, oIndex);
               const isCorrect = isOptionCorrect(q.id, oIndex);
@@ -207,9 +198,9 @@ export function QuizPageClient({ quizId, questions, alreadySubmitted, previousAn
           <div className="absolute top-0 right-1/4 w-16 h-16 bg-burning-red/10 rounded-full blur-2xl animate-pulse" style={{ animationDelay: '1s' }} />
           
           <button
-            onClick={handleSubmit}
+            onClick={() => handleSubmit(false)}
             disabled={submitting || Object.keys(answers).length === 0}
-            className="btn-primary text-2xl px-16 py-5 disabled:opacity-50 transform hover:scale-110 transition-all relative overflow-hidden group"
+            className="btn-primary w-full sm:w-auto text-lg sm:text-2xl px-6 sm:px-16 py-4 sm:py-5 disabled:opacity-50 transform hover:scale-105 transition-all relative overflow-hidden group"
           >
             <span className="relative z-10 flex items-center gap-3">
               {submitting ? (

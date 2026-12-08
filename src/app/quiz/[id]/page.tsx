@@ -40,6 +40,33 @@ export default async function QuizPage({ params }: { params: { id: string } }) {
   const previousScore = alreadySubmitted ? (submission.rows[0].score as number) : null;
   const previousAnswers = alreadySubmitted ? JSON.parse(submission.rows[0].answers as string) : null;
 
+  // Create the server-side attempt deadline when a ten-question quiz is opened.
+  let deadlineMs: number | null = null;
+  if (!alreadySubmitted && questions.rows.length === 10) {
+    const existingAttempt = await db.execute({
+      sql: 'SELECT deadline_at FROM quiz_attempts WHERE user_id = ? AND quiz_id = ?',
+      args: [currentUser.id, quizId],
+    });
+
+    if (existingAttempt.rows.length > 0) {
+      deadlineMs = Number(existingAttempt.rows[0].deadline_at);
+    } else {
+      deadlineMs = Date.now() + (5 * 60 * 1000);
+      await db.execute({
+        sql: 'INSERT INTO quiz_attempts (user_id, quiz_id, deadline_at) VALUES (?, ?, ?) ON CONFLICT(user_id, quiz_id) DO NOTHING',
+        args: [currentUser.id, quizId, deadlineMs],
+      });
+
+      const savedAttempt = await db.execute({
+        sql: 'SELECT deadline_at FROM quiz_attempts WHERE user_id = ? AND quiz_id = ?',
+        args: [currentUser.id, quizId],
+      });
+      if (savedAttempt.rows.length > 0) {
+        deadlineMs = Number(savedAttempt.rows[0].deadline_at);
+      }
+    }
+  }
+
   // Get correct answers if already submitted (for review)
   let correctAnswers: Record<number, number[]> = {};
   if (alreadySubmitted) {
@@ -176,6 +203,7 @@ export default async function QuizPage({ params }: { params: { id: string } }) {
           previousAnswers={previousAnswers}
           previousScore={previousScore}
           correctAnswers={correctAnswers}
+          deadlineMs={deadlineMs}
         />
       </section>
     </main>

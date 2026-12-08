@@ -33,11 +33,16 @@ export default async function AdminPage() {
     args: [],
   });
 
+  const questionRows = await db.execute({
+    sql: 'SELECT id, quiz_id, question_text, options, correct_options, sort_order FROM questions ORDER BY quiz_id, sort_order',
+    args: [],
+  });
+
   return (
     <main className="min-h-screen bg-gradient-to-b from-parchment via-sand to-parchment">
       {/* Header */}
       <header className="bg-stone-800 text-parchment shadow-xl">
-        <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+        <div className="max-w-6xl mx-auto px-4 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2 hover:text-gold transition">
             <span>←</span>
             <span>Back to Dashboard</span>
@@ -64,6 +69,15 @@ export default async function AdminPage() {
             passage_text: q.passage_text as string,
             is_unlocked: (q.is_unlocked as number) === 1,
             sort_order: q.sort_order as number,
+            questions: questionRows.rows
+              .filter(row => Number(row.quiz_id) === Number(q.id))
+              .map(row => ({
+                id: row.id as number,
+                question_text: row.question_text as string,
+                options: JSON.parse(row.options as string) as string[],
+                correct_options: JSON.parse(row.correct_options as string) as number[],
+                sort_order: row.sort_order as number,
+              })),
           }))}
           users={users.rows.map(u => ({
             id: u.id as number,
@@ -81,6 +95,14 @@ export default async function AdminPage() {
             name: t.name as string,
             color: t.color as string,
             total_score: t.total_score as number,
+          }))}
+          questions={questionRows.rows.map(q => ({
+            id: q.id as number,
+            quiz_id: q.quiz_id as number,
+            question_text: q.question_text as string,
+            options: q.options as string,
+            correct_options: q.correct_options as string,
+            sort_order: q.sort_order as number,
           }))}
         />
       </section>

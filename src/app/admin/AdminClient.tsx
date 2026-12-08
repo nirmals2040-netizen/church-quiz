@@ -4,6 +4,14 @@ import { adminToggleQuiz, adminResetUser, adminAddQuestion, adminDeleteQuestion,
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
+interface AdminQuestion {
+  id: number;
+  question_text: string;
+  options: string[];
+  correct_options: number[];
+  sort_order: number;
+}
+
 interface Quiz {
   id: number;
   title: string;
@@ -11,6 +19,7 @@ interface Quiz {
   passage_text: string;
   is_unlocked: boolean;
   sort_order: number;
+  questions: AdminQuestion[];
 }
 
 interface User {
@@ -197,6 +206,33 @@ export function AdminClient({ quizzes, users, teams }: Props) {
                 >
                   + Add Question
                 </button>
+              )}
+
+              {/* Existing Questions */}
+              {quiz.questions.length > 0 && (
+                <div className="space-y-2 mb-4">
+                  <h4 className="font-bold text-stone-700">Questions ({quiz.questions.length})</h4>
+                  {quiz.questions.map((question, index) => (
+                    <div key={question.id} className="flex flex-col sm:flex-row sm:items-start gap-3 bg-white/60 border border-stone-200 rounded-lg p-3">
+                      <div className="flex-1 min-w-0">
+                        <p className="font-bold text-stone-800 break-words">
+                          {index + 1}. {question.question_text}
+                        </p>
+                        <p className="text-xs text-stone-500 mt-1 break-words">
+                          {question.options.map((option, optionIndex) =>
+                            `${String.fromCharCode(65 + optionIndex)}: ${option}${question.correct_options.includes(optionIndex) ? ' ✓' : ''}`
+                          ).join(' • ')}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => handleDeleteQuestion(question.id)}
+                        className="self-end sm:self-auto bg-red-100 text-red-700 border border-red-300 px-3 py-2 rounded-lg text-sm font-bold hover:bg-red-200 transition"
+                      >
+                        🗑 Delete
+                      </button>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
           ))}

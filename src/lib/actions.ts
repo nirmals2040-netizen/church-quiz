@@ -144,7 +144,7 @@ export async function logoutUser() {
   revalidatePath('/');
 }
 
-export async function submitQuiz(quizId: number, answers: Record<number, number[]>) {
+export async function submitQuiz(quizId: number, answers: Record<number, number[]>, timedOut = false) {
   await initDb();
   const db = getDb();
   
@@ -154,6 +154,26 @@ export async function submitQuiz(quizId: number, answers: Record<number, number[
     session = await requireAuth();
   } catch {
     return { error: 'You must be logged in' };
+  }
+
+  const questionCount = await db.execute({
+    sql: 'SELECT COUNT(*) as count FROM questions WHERE quiz_id = ?',
+    args: [quizId],
+  });
+
+  if (Number(questionCount.rows[0].count) === 10) {
+    const attempt = await db.execute({
+      sql: 'SELECT deadline_at FROM quiz_attempts WHERE user_id = ? AND quiz_id = ?',
+      args: [session.id, quizId],
+    });
+
+    if (attempt.rows.length === 0) {
+      return { error: 'Your quiz attempt has not started' };
+    }
+
+    if (Date.now() > Number(attempt.rows[0].deadline_at) && !timedOut) {
+      return { error: 'The five-minute quiz time has expired' };
+    }
   }
 
   // Check if already submitted
@@ -190,17 +210,17 @@ export async function submitQuiz(quizId: number, answers: Record<number, number[
     }
   }
 
-  // Save submission
-  await db.execute({
-    sql: 'INSERT INTO quiz_submissions (user_id, quiz_id, score, answers) VALUES (?, ?, ?, ?)',
-    args: [session.id, quizId, score, JSON.stringify(answers)],
-  });
-
-  // Update team score
-  await db.execute({
-    sql: 'UPDATE teams SET total_score = total_score + ? WHERE id = ?',
-    args: [score, session.team_id],
-  });
+  // Save submission and update the team atomically.
+  await db.batch([
+    {
+      sql: 'INSERT INTO quiz_submissions (user_id, quiz_id, score, answers) VALUES (?, ?, ?, ?)',
+      args: [session.id, quizId, score, JSON.stringify(answers)],
+    },
+    {
+      sql: 'UPDATE teams SET total_score = total_score + ? WHERE id = ?',
+      args: [score, session.team_id],
+    },
+  ], 'write');
 
   revalidatePath('/');
   return { success: true, score };

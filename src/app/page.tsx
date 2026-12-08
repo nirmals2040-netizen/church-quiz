@@ -106,12 +106,12 @@ export default async function HomePage() {
     <main className="min-h-screen bg-gradient-to-b from-parchment via-sand to-parchment">
       {/* Header */}
       <header className="bg-stone-800 text-parchment shadow-xl">
-        <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+        <div className="max-w-6xl mx-auto px-4 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="text-3xl">🔥</span>
-            <h1 className="text-2xl font-display font-bold text-gold-gradient">Exodus Quiz</h1>
+            <h1 className="text-xl sm:text-2xl font-display font-bold text-gold-gradient">Exodus Quiz</h1>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-4 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
             <div className="text-right">
               <p className="text-sm text-parchment/60">Welcome,</p>
               <p className="font-bold">{session.name}</p>
