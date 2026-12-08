@@ -166,12 +166,16 @@ export default async function HomePage() {
       </div>
 
       {/* Exodus wilderness journey */}
-      <div className="relative overflow-hidden px-4 py-12 bg-gradient-to-b from-[#e5c27a] via-[#d99b55] to-[#b86f3f]">
-        <div className="pointer-events-none absolute inset-0 opacity-40">
-          <div className="absolute -left-24 bottom-20 h-40 w-[420px] rotate-6 rounded-[50%] bg-amber-200/80" />
-          <div className="absolute -right-32 bottom-52 h-48 w-[520px] -rotate-6 rounded-[50%] bg-orange-300/70" />
-          <div className="absolute left-[12%] top-32 h-16 w-16 rounded-full bg-stone-400/30 blur-sm" />
-          <div className="absolute right-[18%] top-72 h-20 w-28 rounded-[50%] bg-stone-500/20 blur-sm" />
+      <div className="relative isolate overflow-hidden px-4 py-12 bg-[linear-gradient(180deg,#f8dda0_0%,#e6bd70_24%,#c98a4a_62%,#9a5a34_100%)]">
+        <div className="pointer-events-none absolute inset-0">
+          <div className="absolute left-[8%] top-[-80px] h-96 w-32 rotate-[32deg] bg-gradient-to-b from-white/45 to-transparent blur-md" />
+          <div className="absolute left-[28%] top-[-120px] h-[520px] w-24 rotate-[18deg] bg-gradient-to-b from-white/35 to-transparent blur-md" />
+          <div className="absolute right-[18%] top-[-100px] h-[480px] w-32 -rotate-[24deg] bg-gradient-to-b from-white/30 to-transparent blur-md" />
+          <div className="absolute left-[-15%] top-24 h-64 w-[55%] rounded-[50%] bg-[#9e5d38]/40 blur-sm" />
+          <div className="absolute right-[-18%] top-52 h-72 w-[58%] rounded-[50%] bg-[#713e2e]/35 blur-sm" />
+          <div className="absolute left-[18%] top-16 h-32 w-32 rounded-full bg-white/20 blur-2xl journey-glow" />
+          <div className="absolute bottom-[-80px] left-[-8%] h-52 w-[62%] rounded-[50%] bg-[#f2ce86]/80 shadow-[0_-12px_40px_rgba(255,245,180,0.35)]" />
+          <div className="absolute bottom-[-100px] right-[-10%] h-64 w-[68%] rounded-[50%] bg-[#b66e3d]/70" />
         </div>
         <div className="relative mx-auto max-w-6xl">
           <h2 className="text-3xl font-display font-bold text-stone-800 mb-8 text-center">
