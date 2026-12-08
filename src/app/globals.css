@@ -140,6 +140,10 @@
   .journey-glow {
     animation: praisePulse 1.8s ease-in-out infinite;
   }
+
+  .rock-water {
+    animation: rockWater 1.8s ease-out infinite;
+  }
 }
 
 @keyframes shimmer {
@@ -175,6 +179,12 @@
 @keyframes praisePulse {
   0%, 100% { opacity: 0.65; transform: scale(0.9); }
   50% { opacity: 1; transform: scale(1.12); }
+}
+
+@keyframes rockWater {
+  0% { transform: translateY(-16px) scaleY(0.2); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translateY(14px) scaleY(1); opacity: 0.85; }
 }
 
 /* Envelope styles */

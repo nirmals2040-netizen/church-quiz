@@ -171,72 +171,48 @@ export default async function HomePage() {
           Your Journey Through Exodus
         </h2>
         
-        {/* Progress Path - Journey Through the Wilderness */}
-        <div className="relative mb-16">
-          {/* Background path */}
-          <div className="absolute top-1/2 left-0 right-0 h-3 bg-gradient-to-r from-stone-300 via-stone-400 to-stone-300 rounded-full -translate-y-1/2 shadow-inner" />
-          
-          {/* Completed path with fire effect */}
-          <div 
-            className="absolute top-1/2 left-0 h-3 bg-gradient-to-r from-burning-orange via-burning-red to-gold rounded-full -translate-y-1/2 transition-all duration-1000 shadow-lg"
-            style={{ width: `${(submittedQuizIds.size / quizzes.rows.length) * 100}%` }}
-          >
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-pulse" />
-          </div>
-          
-          {/* Milestone markers */}
-          <div className="relative flex justify-between">
+        {/* Zigzag wilderness journey */}
+        <div className="relative mx-auto max-w-5xl pb-12">
+          <div className="absolute bottom-8 left-1/2 top-8 hidden w-px -translate-x-1/2 bg-gradient-to-b from-burning-orange via-gold to-sea-blue md:block" />
+
+          <div className="space-y-10 md:space-y-14">
             {quizzes.rows.map((quiz: any, i: number) => {
               const isSubmitted = submittedQuizIds.has(quiz.id as number);
               const isUnlocked = (quiz.is_unlocked as number) === 1;
-              const milestones = ['⛺', '🐍', '🌊', '🔥', '🪨'];
-              
+              const alternateRight = i % 2 === 0;
+
               return (
-                <div key={quiz.id as number} className="relative flex flex-col items-center group">
-                  {isSubmitted && (
-                    <div className="absolute -top-10 flex items-end justify-center gap-1 journey-praise" aria-label="Israelites celebrating">
-                      <span className="text-sm">🎺</span>
-                      <span className="text-lg">🙌</span>
-                      <span className="text-sm">🎺</span>
+                <div key={quiz.id as number} className="relative grid items-center md:grid-cols-2">
+                  <div className={`hidden md:block ${alternateRight ? 'order-1' : 'order-2'}`}>
+                    <div className="relative mx-auto h-24 w-24">
+                      <div className="absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-gold bg-burning-orange shadow-[0_0_20px_rgba(255,215,0,0.8)]" />
+                      {i === submittedQuizIds.size && isUnlocked && (
+                        <div className="journey-traveler absolute left-1/2 top-1/2 whitespace-nowrap -translate-x-1/2 -translate-y-[70px] text-3xl">
+                          🧔‍♂️🚶🚶‍♀️
+                        </div>
+                      )}
+                      {isSubmitted && (
+                        <div className="journey-praise absolute left-1/2 top-1/2 whitespace-nowrap -translate-x-1/2 -translate-y-[72px] text-2xl">
+                          🎺🙌🎺
+                        </div>
+                      )}
                     </div>
-                  )}
-                  {i === submittedQuizIds.size && isUnlocked && (
-                    <div className="absolute -top-9 journey-traveler text-xl" aria-label="Moses leading the Israelites">🧔‍♂️🚶🚶‍♀️</div>
-                  )}
-                  <div className={`w-12 h-12 rounded-full border-4 flex items-center justify-center text-lg font-bold transition-all duration-300 transform group-hover:scale-110
-                    ${isSubmitted ? 'bg-gradient-to-br from-gold to-gold-dark border-gold-dark text-stone-800 shadow-lg animate-pulse' : 
-                      isUnlocked ? 'bg-white border-burning-orange text-burning-orange shadow-md hover:shadow-xl' : 
-                      'bg-stone-200 border-stone-400 text-stone-400'}`}>
-                    {isSubmitted ? '🔥' : milestones[i]}
                   </div>
-                  <div className="mt-2 text-xs font-bold text-stone-600 opacity-0 group-hover:opacity-100 transition-opacity">
-                    {isSubmitted ? 'Complete' : isUnlocked ? 'Ready' : 'Locked'}
+
+                  <div className={`${alternateRight ? 'md:order-2 md:pl-10' : 'md:order-1 md:pr-10'}`}>
+                    <QuizCard
+                      id={quiz.id as number}
+                      title={quiz.title as string}
+                      passageRef={quiz.passage_ref as string}
+                      isUnlocked={isUnlocked}
+                      isSubmitted={isSubmitted}
+                      score={submissions.rows.find(r => r.quiz_id === quiz.id)?.score as number | undefined}
+                    />
                   </div>
                 </div>
               );
             })}
           </div>
-        </div>
-
-        {/* Quiz Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {quizzes.rows.map((quiz) => {
-            const isSubmitted = submittedQuizIds.has(quiz.id as number);
-            const isUnlocked = (quiz.is_unlocked as number) === 1;
-            const score = submissions.rows.find(r => r.quiz_id === quiz.id)?.score as number | undefined;
-            
-            return (
-              <QuizCard
-                key={quiz.id as number}
-                id={quiz.id as number}
-                title={quiz.title as string}
-                passageRef={quiz.passage_ref as string}
-                isUnlocked={isUnlocked}
-                isSubmitted={isSubmitted}
-                score={score}
-              />
-            );
-          })}
         </div>
       </div>
     </main>

@@ -24,13 +24,17 @@ export function QuizCard({ id, title, passageRef, isUnlocked, isSubmitted, score
       {!isUnlocked && (
         <div className="relative z-10 flex min-h-[220px] items-center justify-center">
           <div className="text-center">
-            <div className="mb-4 flex items-end justify-center gap-1" aria-label="Locked stone tablets">
-              <div className="flex h-20 w-16 items-center justify-center rounded-t-lg border-4 border-stone-500 bg-gradient-to-br from-stone-500 to-stone-700 shadow-xl rotate-[-4deg] sm:h-24 sm:w-20">
-                <span className="text-2xl text-stone-300">Ⅰ</span>
+            <div className="relative mb-5 flex items-end justify-center gap-2" aria-label="Locked stone tablets">
+              <div className="flex h-20 w-16 items-center justify-center rounded-t-xl border-4 border-amber-700 bg-gradient-to-br from-emerald-700 via-stone-500 to-amber-800 shadow-[0_10px_20px_rgba(139,105,20,0.55)] rotate-[-5deg] sm:h-24 sm:w-20">
+                <span className="font-display text-2xl text-parchment">Ⅰ</span>
               </div>
-              <div className="flex h-20 w-16 items-center justify-center rounded-t-lg border-4 border-stone-500 bg-gradient-to-br from-stone-500 to-stone-700 shadow-xl rotate-[4deg] sm:h-24 sm:w-20">
-                <span className="text-2xl text-stone-300">Ⅱ</span>
+              <div className="absolute top-7 h-14 w-3 rounded-full border-2 border-gold-dark bg-gradient-to-b from-gold to-burning-orange shadow-lg" />
+              <div className="flex h-20 w-16 items-center justify-center rounded-t-xl border-4 border-amber-700 bg-gradient-to-br from-sky-700 via-stone-500 to-amber-800 shadow-[0_10px_20px_rgba(139,105,20,0.55)] rotate-[5deg] sm:h-24 sm:w-20">
+                <span className="font-display text-2xl text-parchment">Ⅱ</span>
               </div>
+              <div className="absolute -bottom-3 rounded-full border-2 border-gold bg-burning-red px-3 py-1 text-xs font-bold text-white shadow-[0_4px_12px_rgba(211,47,47,0.5)]">⛓ SEALED ⛓</div>
+              <div className="absolute -left-4 top-1 rotate-90 text-xl text-gold-dark">⛓</div>
+              <div className="absolute -right-4 top-1 rotate-90 text-xl text-gold-dark">⛓</div>
             </div>
             <h3 className="mb-2 font-display text-xl font-bold text-stone-300 sm:text-2xl">Stone Tablets Sealed</h3>
             <p className="text-sm italic text-stone-400">Complete the previous checkpoint</p>
@@ -47,8 +51,11 @@ export function QuizCard({ id, title, passageRef, isUnlocked, isSubmitted, score
               onClick={() => setRockOpened(true)}
               className="flex min-h-[220px] w-full flex-col items-center justify-center rounded-xl border-2 border-stone-400/40 bg-gradient-to-b from-stone-300/40 to-stone-500/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
             >
-              <span className="animate-pulse text-7xl drop-shadow-lg sm:text-8xl">🪨</span>
-              <p className="mt-3 font-bold text-stone-700">Strike the Rock</p>
+              <div className="relative">
+                <span className="animate-pulse text-7xl drop-shadow-[0_8px_8px_rgba(69,43,25,0.35)] sm:text-8xl">🪨</span>
+                <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-2xl text-burning-red">⚡</span>
+              </div>
+              <p className="mt-3 font-bold text-burning-red">Strike the Rock</p>
               <p className="text-sm text-stone-500">{title} • Exodus {passageRef}</p>
             </button>
           ) : (
@@ -84,6 +91,9 @@ export function QuizCard({ id, title, passageRef, isUnlocked, isSubmitted, score
                   🧩 Crossword
                 </Link>
               </div>
+
+              <div className="rock-water absolute inset-x-0 -top-5 h-12 overflow-hidden rounded-b-full bg-gradient-to-b from-sea-light via-sea-blue/70 to-transparent" />
+              <div className="absolute left-1/2 top-0 h-12 w-2 -translate-x-1/2 rounded-b-full bg-gradient-to-b from-white via-sea-light to-sea-blue animate-pulse" />
             </div>
           )}
         </div>
