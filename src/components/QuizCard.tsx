@@ -19,7 +19,7 @@ export function QuizCard({ id, title, passageRef, isUnlocked, isSubmitted, score
     <div
       className={`relative overflow-hidden rounded-xl border-4 transition-all duration-500 hover:shadow-3xl hover:-translate-y-1
       ${isSubmitted ? 'ring-4 ring-gold/50 border-gold/60' : ''}
-      ${isUnlocked ? 'card-parchment-scroll' : 'border-stone-600 bg-gradient-to-br from-stone-700 via-stone-800 to-stone-900 p-6'}`}
+      ${isUnlocked ? 'card-parchment-scroll' : 'border-amber-700 bg-gradient-to-br from-[#c98a4a] via-[#9d6038] to-[#70452f] p-6 shadow-[0_16px_35px_rgba(112,69,47,0.35)]'}`}
     >
       {!isUnlocked && (
         <div className="relative z-10 flex min-h-[220px] items-center justify-center">
@@ -36,9 +36,9 @@ export function QuizCard({ id, title, passageRef, isUnlocked, isSubmitted, score
               <div className="absolute -left-4 top-1 rotate-90 text-xl text-gold-dark">⛓</div>
               <div className="absolute -right-4 top-1 rotate-90 text-xl text-gold-dark">⛓</div>
             </div>
-            <h3 className="mb-2 font-display text-xl font-bold text-stone-300 sm:text-2xl">Stone Tablets Sealed</h3>
-            <p className="text-sm italic text-stone-400">Complete the previous checkpoint</p>
-            <p className="mt-1 text-xs text-stone-500">to open the next chapter</p>
+            <h3 className="mb-2 font-display text-xl font-bold text-parchment drop-shadow sm:text-2xl">Stone Tablets Sealed</h3>
+            <p className="text-sm italic text-amber-100">Complete the previous checkpoint</p>
+            <p className="mt-1 text-xs text-amber-200/80">to open the next chapter</p>
           </div>
         </div>
       )}
@@ -51,9 +51,11 @@ export function QuizCard({ id, title, passageRef, isUnlocked, isSubmitted, score
               onClick={() => setRockOpened(true)}
               className="flex min-h-[220px] w-full flex-col items-center justify-center rounded-xl border-2 border-stone-400/40 bg-gradient-to-b from-stone-300/40 to-stone-500/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
             >
-              <div className="relative">
-                <span className="animate-pulse text-7xl drop-shadow-[0_8px_8px_rgba(69,43,25,0.35)] sm:text-8xl">🪨</span>
-                <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-2xl text-burning-red">⚡</span>
+              <div className="journey-rock relative mx-auto h-24 w-28">
+                <div className="absolute bottom-0 left-1/2 h-16 w-24 -translate-x-1/2 rounded-[48%_52%_35%_35%] border-2 border-stone-700 bg-gradient-to-br from-stone-400 via-stone-600 to-stone-800 shadow-[0_12px_18px_rgba(69,43,25,0.45)]" />
+                <div className="absolute bottom-11 left-1/2 h-12 w-2 -translate-x-1/2 rotate-[18deg] bg-burning-red/80" />
+                <div className="absolute bottom-10 left-[38%] h-8 w-1.5 rotate-[-35deg] bg-gold/90" />
+                <div className="absolute bottom-[-2px] left-1/2 h-5 w-16 -translate-x-1/2 rounded-t-full bg-sea-light/90 shadow-[0_-8px_18px_rgba(66,165,245,0.8)]" />
               </div>
               <p className="mt-3 font-bold text-burning-red">Strike the Rock</p>
               <p className="text-sm text-stone-500">{title} • Exodus {passageRef}</p>
