@@ -144,7 +144,7 @@ export async function logoutUser() {
   revalidatePath('/');
 }
 
-export async function submitQuiz(quizId: number, answers: Record<number, number[]>, timedOut = false) {
+export async function submitQuiz(quizId: number, answers: Record<number, number[]>, _timedOut = false) {
   await initDb();
   const db = getDb();
   
@@ -171,7 +171,7 @@ export async function submitQuiz(quizId: number, answers: Record<number, number[
       return { error: 'Your quiz attempt has not started' };
     }
 
-    if (Date.now() > Number(attempt.rows[0].deadline_at) && !timedOut) {
+    if (Date.now() > Number(attempt.rows[0].deadline_at)) {
       return { error: 'The five-minute quiz time has expired' };
     }
   }

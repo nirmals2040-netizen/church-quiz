@@ -96,14 +96,6 @@ export default async function AdminPage() {
             color: t.color as string,
             total_score: t.total_score as number,
           }))}
-          questions={questionRows.rows.map(q => ({
-            id: q.id as number,
-            quiz_id: q.quiz_id as number,
-            question_text: q.question_text as string,
-            options: q.options as string,
-            correct_options: q.correct_options as string,
-            sort_order: q.sort_order as number,
-          }))}
         />
       </section>
     </main>
