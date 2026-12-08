@@ -67,7 +67,9 @@ export default async function QuizPage({ params }: { params: { id: string } }) {
     }
   }
 
-  // Get correct answers if already submitted (for review)
+  const answersUnlocked = (quizData.answers_unlocked as number) === 1;
+
+  // Get correct answers only after the admin unlocks the answer key.
   let correctAnswers: Record<number, number[]> = {};
   if (alreadySubmitted && answersUnlocked) {
     const allQuestions = await db.execute({
@@ -78,8 +80,6 @@ export default async function QuizPage({ params }: { params: { id: string } }) {
       correctAnswers[q.id as number] = JSON.parse(q.correct_options as string);
     }
   }
-
-  const answersUnlocked = (quizData.answers_unlocked as number) === 1;
 
   return (
     <main className="min-h-screen bg-gradient-to-b from-parchment via-sand to-parchment">

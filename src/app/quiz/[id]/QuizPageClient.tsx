@@ -77,7 +77,7 @@ export function QuizPageClient({ quizId, questions, alreadySubmitted, previousAn
   }, [answers, quizId, submitted, submitting]);
 
   const isOptionCorrect = (questionId: number, optionIndex: number) => {
-    if (!submitted) return null;
+    if (!submitted || !answersUnlocked || !answerKeyVisible) return null;
     const correct = correctAnswers[questionId] || [];
     return correct.includes(optionIndex);
   };
@@ -223,7 +223,7 @@ export function QuizPageClient({ quizId, questions, alreadySubmitted, previousAn
         </div>
       )}
 
-      {submitted && score !== null && (
+      {submitted && (
         <div className="card-dark text-center relative overflow-hidden">
           {/* Animated background effects */}
           <div className="absolute inset-0 bg-gradient-to-br from-gold/5 via-transparent to-gold/5" />
@@ -236,21 +236,9 @@ export function QuizPageClient({ quizId, questions, alreadySubmitted, previousAn
           <div className="relative z-10">
             <div className="relative inline-block">
               <span className="text-7xl animate-bounce" style={{ animationDuration: '2s' }}>
-                {score >= 20 ? '🏆' : score >= 10 ? '⭐' : '📖'}
+                {score !== null && score >= 20 ? '🏆' : score !== null && score >= 10 ? '⭐' : '📖'}
               </span>
               <div className="absolute -top-2 -right-2 text-3xl animate-spin" style={{ animationDuration: '3s' }}>✨</div>
-            </div>
-            
-            <h2 className="text-3xl font-display font-bold text-gold-gradient mt-6 mb-2">Quest Complete!</h2>
-            
-            <div className="flex items-center justify-center gap-4 my-6">
-              <div className="h-px w-20 bg-gradient-to-r from-transparent to-gold" />
-              <div className="relative">
-                <p className="text-6xl font-bold text-gold animate-pulse">{score}</p>
-                <div className="absolute -top-4 -right-8 text-2xl animate-bounce">🔥</div>
-              </div>
-              <p className="text-2xl text-gold/80">points</p>
-              <div className="h-px w-20 bg-gradient-to-l from-transparent to-gold" />
             </div>
             
             <div className="mt-8 flex gap-4 justify-center flex-wrap">
@@ -267,6 +255,30 @@ export function QuizPageClient({ quizId, questions, alreadySubmitted, previousAn
                 </span>
               </a>
             </div>
+
+            {answersUnlocked ? (
+              <div className="my-6">
+                {!answerKeyVisible ? (
+                  <button
+                    type="button"
+                    onClick={() => setAnswerKeyVisible(true)}
+                    className="btn-primary"
+                  >
+                    📜 View Answer Key
+                  </button>
+                ) : (
+                  <div>
+                    <p className="text-5xl font-bold text-gold animate-pulse">🔥 {score} pts</p>
+                    <p className="mt-2 text-parchment/70">Answer key revealed</p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="my-6 rounded-lg border border-gold/30 bg-stone-700/50 px-4 py-5">
+                <p className="font-bold text-gold">Score and answer key are locked</p>
+                <p className="mt-1 text-sm text-parchment/60">The admin will reveal results when it is time.</p>
+              </div>
+            )}
           </div>
         </div>
       )}
