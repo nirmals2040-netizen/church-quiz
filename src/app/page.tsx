@@ -165,92 +165,61 @@ export default async function HomePage() {
         </div>
       </div>
 
-      {/* Exodus wilderness journey */}
-      <div className="relative isolate overflow-hidden px-4 py-12 bg-[linear-gradient(180deg,#f8dda0_0%,#e6bd70_24%,#c98a4a_62%,#9a5a34_100%)]">
-        <div className="pointer-events-none absolute inset-0">
-          <div className="absolute left-[8%] top-[-80px] h-96 w-32 rotate-[32deg] bg-gradient-to-b from-white/45 to-transparent blur-md" />
-          <div className="absolute left-[28%] top-[-120px] h-[520px] w-24 rotate-[18deg] bg-gradient-to-b from-white/35 to-transparent blur-md" />
-          <div className="absolute right-[18%] top-[-100px] h-[480px] w-32 -rotate-[24deg] bg-gradient-to-b from-white/30 to-transparent blur-md" />
-          <div className="absolute left-[-15%] top-24 h-64 w-[55%] rounded-[50%] bg-[#9e5d38]/40 blur-sm" />
-          <div className="absolute right-[-18%] top-52 h-72 w-[58%] rounded-[50%] bg-[#713e2e]/35 blur-sm" />
-          <div className="absolute left-[18%] top-16 h-32 w-32 rounded-full bg-white/20 blur-2xl journey-glow" />
-          <div className="absolute bottom-[-80px] left-[-8%] h-52 w-[62%] rounded-[50%] bg-[#f2ce86]/80 shadow-[0_-12px_40px_rgba(255,245,180,0.35)]" />
-          <div className="absolute bottom-[-100px] right-[-10%] h-64 w-[68%] rounded-[50%] bg-[#b66e3d]/70" />
-        </div>
-        <div className="relative mx-auto max-w-6xl">
-          <h2 className="text-3xl font-display font-bold text-stone-800 mb-8 text-center">
-            Your Journey Through Exodus
-          </h2>
-          
-          {/* Zigzag wilderness journey */}
-          <div className="relative mx-auto max-w-5xl pb-12">
-            <div className="absolute bottom-8 left-1/2 top-8 hidden w-2 -translate-x-1/2 rounded-full border-x border-amber-800/40 bg-gradient-to-b from-burning-orange via-gold to-sea-blue shadow-[0_0_12px_rgba(255,215,0,0.35)] md:block" />
+      {/* Quiz Cards */}
+      <div className="max-w-6xl mx-auto px-4 py-12">
+        <h2 className="text-3xl font-display font-bold text-stone-800 mb-8 text-center">
+          Your Journey Through Exodus
+        </h2>
 
-            <div className="space-y-10 md:space-y-14">
-              {quizzes.rows.map((quiz: any, i: number) => {
-                const isSubmitted = submittedQuizIds.has(quiz.id as number);
-                const isUnlocked = (quiz.is_unlocked as number) === 1;
-                const alternateRight = i % 2 === 0;
-
-                return (
-                  <div key={quiz.id as number} className="relative grid items-center md:grid-cols-2">
-                    <div className={`hidden md:block ${alternateRight ? 'order-1' : 'order-2'}`}>
-                      <div className="relative mx-auto h-24 w-24">
-                        <div className="absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-gold bg-burning-orange shadow-[0_0_20px_rgba(255,215,0,0.8)]" />
-                        {i === submittedQuizIds.size && isUnlocked && (
-                          <div className="journey-traveler absolute left-1/2 top-1/2 z-20 w-[210px] -translate-x-1/2 -translate-y-[92px]" aria-label="Moses leading the Israelites through the wilderness">
-                            <div className="relative h-20">
-                              <div className="absolute bottom-0 left-1/2 h-14 w-2 rounded-full bg-amber-900 shadow-md" />
-                              <div className="absolute bottom-12 left-1/2 h-12 w-12 -translate-x-1/2 rounded-t-full border-2 border-amber-900 bg-gradient-to-b from-emerald-700 to-blue-900 shadow-lg">
-                                <div className="absolute left-1/2 top-[-13px] h-7 w-7 -translate-x-1/2 rounded-full border border-amber-900 bg-amber-600">
-                                  <span className="absolute left-1/2 top-[-9px] h-4 w-8 -translate-x-1/2 rounded-t-full bg-stone-300" />
-                                </div>
-                                <div className="absolute left-[-16px] bottom-5 h-1 w-12 rotate-[-18deg] bg-amber-900" />
-                              </div>
-
-                              {[
-                                ['bg-blue-700', 'left-[18px]'],
-                                ['bg-red-700', 'left-[52px]'],
-                                ['bg-emerald-700', 'left-[86px]'],
-                                ['bg-purple-700', 'left-[120px]'],
-                                ['bg-teal-700', 'left-[154px]'],
-                              ].map(([shirt, position], personIndex) => (
-                                <div key={personIndex} className={`absolute bottom-0 ${position}`}>
-                                  <div className="relative h-10 w-7 rounded-t-full border border-amber-900 bg-amber-600">
-                                    <div className={`absolute bottom-[-18px] left-1/2 h-20 w-10 -translate-x-1/2 rounded-t-xl border border-stone-600 ${shirt}`}>
-                                      <div className="absolute left-[-7px] top-4 h-1 w-6 rotate-[28deg] bg-amber-600" />
-                                      <div className="absolute right-[-7px] top-4 h-1 w-6 rotate-[-28deg] bg-amber-600" />
-                                    </div>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                            <div className="mx-auto mt-1 w-max rounded-full border border-amber-800 bg-parchment/90 px-2 py-0.5 text-[10px] font-bold text-stone-800 shadow">Moses leads Israel</div>
-                          </div>
-                        )}
-                        {isSubmitted && (
-                          <div className="journey-praise absolute left-1/2 top-1/2 whitespace-nowrap -translate-x-1/2 -translate-y-[72px] text-2xl">
-                            🎺🙌🎺
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className={`${alternateRight ? 'md:order-2 md:pl-10' : 'md:order-1 md:pr-10'}`}>
-                      <QuizCard
-                        id={quiz.id as number}
-                        title={quiz.title as string}
-                        passageRef={quiz.passage_ref as string}
-                        isUnlocked={isUnlocked}
-                        isSubmitted={isSubmitted}
-                        score={submissions.rows.find(r => r.quiz_id === quiz.id)?.score as number | undefined}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+        {/* Progress Path */}
+        <div className="relative mb-16">
+          <div className="absolute top-1/2 left-0 right-0 h-3 bg-gradient-to-r from-stone-300 via-stone-400 to-stone-300 rounded-full -translate-y-1/2 shadow-inner" />
+          <div
+            className="absolute top-1/2 left-0 h-3 bg-gradient-to-r from-burning-orange via-burning-red to-gold rounded-full -translate-y-1/2 transition-all duration-1000 shadow-lg"
+            style={{ width: `${(submittedQuizIds.size / quizzes.rows.length) * 100}%` }}
+          >
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-pulse" />
           </div>
+
+          <div className="relative flex justify-between">
+            {quizzes.rows.map((quiz: any, i: number) => {
+              const isSubmitted = submittedQuizIds.has(quiz.id as number);
+              const isUnlocked = (quiz.is_unlocked as number) === 1;
+              const milestones = ['🏜️', '🌊', '⛰️', '🔥', '📜'];
+
+              return (
+                <div key={quiz.id as number} className="flex flex-col items-center group">
+                  <div className={`w-12 h-12 rounded-full border-4 flex items-center justify-center text-lg font-bold transition-all duration-300 transform group-hover:scale-110
+                    ${isSubmitted ? 'bg-gradient-to-br from-gold to-gold-dark border-gold-dark text-stone-800 shadow-lg animate-pulse' :
+                      isUnlocked ? 'bg-white border-burning-orange text-burning-orange shadow-md hover:shadow-xl' :
+                      'bg-stone-200 border-stone-400 text-stone-400'}`}>
+                    {isSubmitted ? '🔥' : milestones[i]}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Quiz Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {quizzes.rows.map((quiz) => {
+            const isSubmitted = submittedQuizIds.has(quiz.id as number);
+            const isUnlocked = (quiz.is_unlocked as number) === 1;
+            const score = submissions.rows.find(r => r.quiz_id === quiz.id)?.score as number | undefined;
+
+            return (
+              <QuizCard
+                key={quiz.id as number}
+                id={quiz.id as number}
+                title={quiz.title as string}
+                passageRef={quiz.passage_ref as string}
+                isUnlocked={isUnlocked}
+                isSubmitted={isSubmitted}
+                score={score}
+              />
+            );
+          })}
         </div>
       </div>
     </main>
