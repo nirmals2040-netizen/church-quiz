@@ -30,6 +30,8 @@ export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted
   const [activeCell, setActiveCell] = useState<string | null>(null);
   const [activeDirection, setActiveDirection] = useState<'across' | 'down'>('across');
   const [completed, setCompleted] = useState(isCompleted);
+  const [submitMessage, setSubmitMessage] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const rows = puzzleData.grid.length;
   const cols = puzzleData.grid[0]?.length || 0;
@@ -71,7 +73,7 @@ export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted
     }
   };
 
-  const checkCompletion = (currentGrid: Record<string, string>) => {
+  const checkCompletion = (currentGrid: Record<string, string>, persistCompleted = true) => {
     const allClues = [...puzzleData.across, ...puzzleData.down];
     let allCorrect = true;
 
@@ -91,8 +93,12 @@ export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted
 
     if (allCorrect) {
       setCompleted(true);
-      saveCrosswordProgress(quizId, JSON.stringify(currentGrid), true);
+      if (persistCompleted) {
+        saveCrosswordProgress(quizId, JSON.stringify(currentGrid), true);
+      }
     }
+
+    return allCorrect;
   };
 
   const handleKeyDown = (e: React.KeyboardEvent, row: number, col: number) => {
@@ -147,6 +153,26 @@ export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted
     return acrossClue?.number || downClue?.number || null;
   };
 
+  const handleSubmit = async () => {
+    setSaving(true);
+    setSubmitMessage('');
+
+    const allCorrect = checkCompletion(grid, false);
+    const result = await saveCrosswordProgress(quizId, JSON.stringify(grid), allCorrect);
+
+    if (result.error) {
+      setSubmitMessage(result.error);
+    } else if (allCorrect) {
+      setCompleted(true);
+      setSubmitMessage('Crossword submitted successfully!');
+    } else {
+      setCompleted(false);
+      setSubmitMessage('Not quite yet — complete every clue and check your answers.');
+    }
+
+    setSaving(false);
+  };
+
   return (
     <div className="space-y-8">
       {/* Crossword Grid */}
@@ -192,6 +218,22 @@ export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted
           </div>
         </div>
 
+        <div className="text-center mt-6">
+          {submitMessage && (
+            <p className={`font-bold mb-4 ${completed ? 'text-green-700' : 'text-amber-700'}`}>
+              {submitMessage}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={handleSubmit}
+            disabled={saving || completed}
+            className="btn-primary w-full sm:w-auto disabled:opacity-50"
+          >
+            {saving ? 'Submitting...' : completed ? 'Crossword Submitted ✓' : 'Submit Crossword'}
+          </button>
+        </div>
+
         {completed && (
           <div className="text-center mt-6">
             <span className="text-4xl">🎉</span>
@@ -229,6 +271,22 @@ export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted
             ))}
           </ul>
         </div>
+      </div>
+
+      {/* Submit Section */}
+      <div className="card-parchment p-4">
+        <button
+          onClick={handleSubmit}
+          className="w-full py-2 px-4 text-lg font-bold text-white bg-blue-600 rounded-md transition-all
+            hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50"
+        >
+          {saving ? 'Saving...' : 'Submit Crossword'}
+        </button>
+        {submitMessage && (
+          <p className={`mt-4 text-center text-lg ${submitMessage.includes('failed') ? 'text-red-600' : 'text-green-600'}`}>
+            {submitMessage}
+          </p>
+        )}
       </div>
     </div>
   );
