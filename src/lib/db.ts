@@ -55,10 +55,16 @@ export async function initDb() {
       passage_ref TEXT NOT NULL,
       passage_text TEXT NOT NULL,
       is_unlocked INTEGER NOT NULL DEFAULT 0,
+      answers_unlocked INTEGER NOT NULL DEFAULT 0,
       sort_order INTEGER NOT NULL DEFAULT 0,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `);
+
+  const quizColumns = await db.execute(`PRAGMA table_info(quizzes)`);
+  if (!quizColumns.rows.some(column => column.name === 'answers_unlocked')) {
+    await db.execute(`ALTER TABLE quizzes ADD COLUMN answers_unlocked INTEGER NOT NULL DEFAULT 0`);
+  }
 
   await db.execute(`
     CREATE TABLE IF NOT EXISTS questions (
@@ -126,6 +132,7 @@ export async function initDb() {
       user_id INTEGER NOT NULL,
       quiz_id INTEGER NOT NULL,
       completed INTEGER NOT NULL DEFAULT 0,
+      submitted INTEGER NOT NULL DEFAULT 0,
       progress_data TEXT NOT NULL DEFAULT '{}',
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (user_id) REFERENCES users(id),

@@ -189,10 +189,20 @@ export default async function HomePage() {
             {quizzes.rows.map((quiz: any, i: number) => {
               const isSubmitted = submittedQuizIds.has(quiz.id as number);
               const isUnlocked = (quiz.is_unlocked as number) === 1;
-              const milestones = ['🏜️', '🌊', '⛰️', '🔥', '📜'];
+              const milestones = ['⛺', '🐍', '🌊', '🔥', '🪨'];
               
               return (
-                <div key={quiz.id as number} className="flex flex-col items-center group">
+                <div key={quiz.id as number} className="relative flex flex-col items-center group">
+                  {isSubmitted && (
+                    <div className="absolute -top-10 flex items-end justify-center gap-1 journey-praise" aria-label="Israelites celebrating">
+                      <span className="text-sm">🎺</span>
+                      <span className="text-lg">🙌</span>
+                      <span className="text-sm">🎺</span>
+                    </div>
+                  )}
+                  {i === submittedQuizIds.size && isUnlocked && (
+                    <div className="absolute -top-9 journey-traveler text-xl" aria-label="Moses leading the Israelites">🧔‍♂️🚶🚶‍♀️</div>
+                  )}
                   <div className={`w-12 h-12 rounded-full border-4 flex items-center justify-center text-lg font-bold transition-all duration-300 transform group-hover:scale-110
                     ${isSubmitted ? 'bg-gradient-to-br from-gold to-gold-dark border-gold-dark text-stone-800 shadow-lg animate-pulse' : 
                       isUnlocked ? 'bg-white border-burning-orange text-burning-orange shadow-md hover:shadow-xl' : 

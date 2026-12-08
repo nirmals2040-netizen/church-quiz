@@ -1,6 +1,6 @@
 'use client';
 
-import { adminToggleQuiz, adminResetUser, adminDeleteUser, adminAddQuestion, adminDeleteQuestion, adminSetTeamRole } from '@/lib/actions';
+import { adminToggleQuiz, adminToggleAnswers, adminResetUser, adminDeleteUser, adminAddQuestion, adminDeleteQuestion, adminSetTeamRole } from '@/lib/actions';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -18,6 +18,7 @@ interface Quiz {
   passage_ref: string;
   passage_text: string;
   is_unlocked: boolean;
+  answers_unlocked: boolean;
   sort_order: number;
   questions: AdminQuestion[];
 }
@@ -57,6 +58,11 @@ export function AdminClient({ quizzes, users, teams }: Props) {
 
   const handleToggleQuiz = async (quizId: number, unlocked: boolean) => {
     await adminToggleQuiz(quizId, unlocked);
+    router.refresh();
+  };
+
+  const handleToggleAnswers = async (quizId: number, unlocked: boolean) => {
+    await adminToggleAnswers(quizId, unlocked);
     router.refresh();
   };
 
@@ -142,16 +148,28 @@ export function AdminClient({ quizzes, users, teams }: Props) {
                   <h3 className="text-xl font-bold text-stone-800">{quiz.title}</h3>
                   <p className="text-stone-600">📖 {quiz.passage_ref}</p>
                 </div>
-                <button
-                  onClick={() => handleToggleQuiz(quiz.id, !quiz.is_unlocked)}
-                  className={`px-4 py-2 rounded-lg font-bold transition-all ${
-                    quiz.is_unlocked
-                      ? 'bg-green-100 text-green-700 border border-green-500 hover:bg-green-200'
-                      : 'bg-red-100 text-red-700 border border-red-500 hover:bg-red-200'
-                  }`}
-                >
-                  {quiz.is_unlocked ? '🔓 Unlocked' : '🔒 Locked'}
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => handleToggleQuiz(quiz.id, !quiz.is_unlocked)}
+                    className={`px-4 py-2 rounded-lg font-bold transition-all ${
+                      quiz.is_unlocked
+                        ? 'bg-green-100 text-green-700 border border-green-500 hover:bg-green-200'
+                        : 'bg-red-100 text-red-700 border border-red-500 hover:bg-red-200'
+                    }`}
+                  >
+                    {quiz.is_unlocked ? '🔓 Unlocked' : '🔒 Locked'}
+                  </button>
+                  <button
+                    onClick={() => handleToggleAnswers(quiz.id, !quiz.answers_unlocked)}
+                    className={`px-4 py-2 rounded-lg font-bold transition-all ${
+                      quiz.answers_unlocked
+                        ? 'bg-green-100 text-green-700 border border-green-500 hover:bg-green-200'
+                        : 'bg-red-100 text-red-700 border border-red-500 hover:bg-red-200'
+                    }`}
+                  >
+                    {quiz.answers_unlocked ? '🔓 Answers Unlocked' : '🔒 Answers Locked'}
+                  </button>
+                </div>
               </div>
 
               <div className="bg-white/50 rounded-lg p-4 mb-4">

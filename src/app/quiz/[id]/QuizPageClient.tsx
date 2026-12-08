@@ -19,15 +19,17 @@ interface Props {
   previousScore: number | null;
   correctAnswers: Record<number, number[]>;
   deadlineMs: number | null;
+  answersUnlocked: boolean;
 }
 
-export function QuizPageClient({ quizId, questions, alreadySubmitted, previousAnswers, previousScore, correctAnswers, deadlineMs }: Props) {
+export function QuizPageClient({ quizId, questions, alreadySubmitted, previousAnswers, previousScore, correctAnswers, deadlineMs, answersUnlocked }: Props) {
   const [answers, setAnswers] = useState<Record<number, number[]>>(previousAnswers || {});
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(alreadySubmitted);
   const [score, setScore] = useState<number | null>(previousScore);
   const [error, setError] = useState('');
   const [timeLeft, setTimeLeft] = useState(300);
+  const [answerKeyVisible, setAnswerKeyVisible] = useState(false);
   const autoSubmitStarted = useRef(false);
   const router = useRouter();
   const hasTenQuestions = questions.length === 10;

@@ -22,7 +22,6 @@ export function LearningsClient({ quizId, hasSubmitted, learnings }: Props) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(hasSubmitted);
   const [error, setError] = useState('');
-  const [openEnvelopes, setOpenEnvelopes] = useState<Set<number>>(new Set());
   const router = useRouter();
 
   const handleSubmit = async () => {
@@ -40,18 +39,6 @@ export function LearningsClient({ quizId, hasSubmitted, learnings }: Props) {
       router.refresh();
     }
     setSaving(false);
-  };
-
-  const toggleEnvelope = (id: number) => {
-    setOpenEnvelopes(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
   };
 
   return (
@@ -92,69 +79,44 @@ export function LearningsClient({ quizId, hasSubmitted, learnings }: Props) {
         </div>
       )}
 
-      {/* Team Learnings as Envelopes */}
+      {/* Team Learnings */}
       <div>
         <h2 className="text-2xl font-display font-bold text-stone-800 mb-6 text-center">
-          📬 Team Learnings ({learnings.length})
+          📜 Team Learnings ({learnings.length})
         </h2>
         
         {learnings.length === 0 ? (
           <div className="card-parchment text-center py-12">
-            <span className="text-4xl">📭</span>
+            <span className="text-4xl">📜</span>
             <p className="text-stone-600 mt-4">No learnings shared yet. Be the first!</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {learnings.map((learning) => {
-              const isOpen = openEnvelopes.has(learning.id);
-              return (
-                <div
-                  key={learning.id}
-                  className="envelope-container cursor-pointer"
-                  onClick={() => toggleEnvelope(learning.id)}
-                >
-                  {/* Envelope */}
-                  <div className={`relative transition-all duration-500 ${isOpen ? 'scale-105' : 'hover:scale-102'}`}>
-                    {/* Envelope body */}
-                    <div className="bg-gradient-to-br from-amber-100 to-amber-200 rounded-lg shadow-lg border-2 border-amber-300 overflow-hidden">
-                      {/* Envelope flap */}
-                      <div
-                        className={`h-16 bg-gradient-to-b from-amber-300 to-amber-200 border-b-2 border-amber-300 transition-all duration-500 flex items-center justify-center
-                          ${isOpen ? 'opacity-0 h-0' : ''}`}
-                        style={{ transformOrigin: 'top', perspective: '1000px' }}
-                      >
-                        <span className="text-2xl">🔖</span>
-                      </div>
-                      
-                      {/* Envelope content */}
-                      <div className={`p-5 transition-all duration-500 ${isOpen ? 'min-h-[150px]' : 'min-h-[80px]'}`}>
-                        <div className="flex items-center gap-2 mb-3">
-                          <div className="w-8 h-8 bg-burning-orange rounded-full flex items-center justify-center text-white font-bold text-sm">
-                            {learning.user_name.charAt(0).toUpperCase()}
-                          </div>
-                          <div>
-                            <p className="font-bold text-stone-800 text-sm">{learning.user_name}</p>
-                            <p className="text-stone-500 text-xs">
-                              {new Date(learning.created_at).toLocaleDateString()}
-                            </p>
-                          </div>
-                        </div>
-                        
-                        {isOpen ? (
-                          <p className="text-stone-700 font-serif leading-relaxed animate-[fadeIn_0.5s_ease-out]">
-                            {learning.content}
-                          </p>
-                        ) : (
-                          <p className="text-stone-500 italic text-sm">
-                            ✉️ Click to open this letter...
-                          </p>
-                        )}
-                      </div>
+            {learnings.map((learning) => (
+              <article
+                key={learning.id}
+                className="relative overflow-hidden rounded-xl border-2 border-desert/50 bg-gradient-to-br from-amber-50 via-parchment to-amber-100 p-5 shadow-lg"
+              >
+                <div className="absolute top-0 right-0 w-20 h-20 bg-gold/10 rounded-full blur-2xl" />
+                <div className="relative">
+                  <div className="flex items-center gap-3 border-b border-desert/30 pb-3 mb-4">
+                    <div className="w-9 h-9 rounded-full bg-burning-orange text-white flex items-center justify-center font-bold">
+                      {learning.user_name.charAt(0).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-bold text-stone-800 break-words">{learning.user_name}</p>
+                      <p className="text-stone-500 text-xs">
+                        {new Date(learning.created_at).toLocaleDateString()}
+                      </p>
                     </div>
                   </div>
+                  <p className="text-stone-700 font-serif text-lg leading-relaxed whitespace-pre-wrap break-words">
+                    {learning.content}
+                  </p>
+                  <div className="mt-4 text-right text-desert/60 text-xl">❧</div>
                 </div>
-              );
-            })}
+              </article>
+            ))}
           </div>
         )}
       </div>

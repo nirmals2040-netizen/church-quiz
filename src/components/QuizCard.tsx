@@ -1,4 +1,7 @@
+'use client';
+
 import Link from 'next/link';
+import { useState } from 'react';
 
 interface QuizCardProps {
   id: number;
@@ -10,112 +13,81 @@ interface QuizCardProps {
 }
 
 export function QuizCard({ id, title, passageRef, isUnlocked, isSubmitted, score }: QuizCardProps) {
+  const [rockOpened, setRockOpened] = useState(isSubmitted);
+
   return (
-    <div className={`relative overflow-hidden transition-all duration-500 hover:shadow-3xl hover:-translate-y-2 hover:rotate-1
-      ${!isUnlocked ? 'transform' : ''} ${isSubmitted ? 'ring-4 ring-gold ring-opacity-50' : ''}
-      ${isUnlocked ? 'card-parchment-scroll' : 'bg-gradient-to-br from-stone-700 via-stone-800 to-stone-900 border-4 border-stone-600 rounded-xl shadow-2xl p-6'}`}>
-      
-      {/* Decorative corner with fire glow */}
-      {isUnlocked && (
-        <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-burning-orange/20 via-burning-red/10 to-transparent animate-pulse" />
-      )}
-      
-      {/* Sand particles effect */}
-      {isUnlocked && (
-        <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-          <div className="absolute w-1 h-1 bg-desert/30 rounded-full top-10 left-20 animate-float" />
-          <div className="absolute w-1 h-1 bg-desert/30 rounded-full top-32 left-40 animate-float" style={{ animationDelay: '1s' }} />
-          <div className="absolute w-1 h-1 bg-desert/30 rounded-full top-20 left-60 animate-float" style={{ animationDelay: '2s' }} />
-        </div>
-      )}
-      
+    <div
+      className={`relative overflow-hidden rounded-xl border-4 transition-all duration-500 hover:shadow-3xl hover:-translate-y-1
+      ${isSubmitted ? 'ring-4 ring-gold/50 border-gold/60' : ''}
+      ${isUnlocked ? 'card-parchment-scroll' : 'border-stone-600 bg-gradient-to-br from-stone-700 via-stone-800 to-stone-900 p-6'}`}
+    >
       {!isUnlocked && (
-        <>
-          {/* Dark stone texture overlay */}
-          <div className="absolute inset-0 bg-gradient-to-br from-stone-900/90 via-stone-800/80 to-stone-900/90" />
-          
-          {/* Chains effect */}
-          <div className="absolute inset-0 pointer-events-none overflow-hidden">
-            <div className="absolute top-4 left-4 text-4xl opacity-30 animate-pulse">⛓️</div>
-            <div className="absolute top-4 right-4 text-4xl opacity-30 animate-pulse" style={{ animationDelay: '1s' }}>⛓️</div>
-            <div className="absolute bottom-4 left-4 text-4xl opacity-30 animate-pulse" style={{ animationDelay: '0.5s' }}>⛓️</div>
-            <div className="absolute bottom-4 right-4 text-4xl opacity-30 animate-pulse" style={{ animationDelay: '1.5s' }}>⛓️</div>
-          </div>
-          
-          {/* Mysterious glow */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 bg-purple-900/20 rounded-full blur-3xl animate-pulse" />
-          
-          {/* Content overlay */}
-          <div className="relative z-10 flex items-center justify-center min-h-[200px]">
-            <div className="text-center">
-              <div className="relative inline-block mb-4">
-                <span className="text-6xl block animate-bounce" style={{ animationDuration: '3s' }}>🔒</span>
-                <div className="absolute -top-2 -right-2 text-2xl animate-ping">✨</div>
+        <div className="relative z-10 flex min-h-[220px] items-center justify-center">
+          <div className="text-center">
+            <div className="mb-4 flex items-end justify-center gap-1" aria-label="Locked stone tablets">
+              <div className="flex h-20 w-16 items-center justify-center rounded-t-lg border-4 border-stone-500 bg-gradient-to-br from-stone-500 to-stone-700 shadow-xl rotate-[-4deg] sm:h-24 sm:w-20">
+                <span className="text-2xl text-stone-300">Ⅰ</span>
               </div>
-              <h3 className="text-2xl font-display font-bold text-stone-300 mb-2">Sealed Scroll</h3>
-              <div className="flex items-center gap-2 my-3">
-                <div className="h-px w-12 bg-gradient-to-r from-transparent to-stone-500" />
-                <span className="text-stone-500 text-xl">⚔️</span>
-                <div className="h-px w-12 bg-gradient-to-l from-transparent to-stone-500" />
+              <div className="flex h-20 w-16 items-center justify-center rounded-t-lg border-4 border-stone-500 bg-gradient-to-br from-stone-500 to-stone-700 shadow-xl rotate-[4deg] sm:h-24 sm:w-20">
+                <span className="text-2xl text-stone-300">Ⅱ</span>
               </div>
-              <p className="text-stone-400 text-sm italic">Complete the previous quest</p>
-              <p className="text-stone-500 text-xs mt-1">to break the seal</p>
             </div>
+            <h3 className="mb-2 font-display text-xl font-bold text-stone-300 sm:text-2xl">Stone Tablets Sealed</h3>
+            <p className="text-sm italic text-stone-400">Complete the previous checkpoint</p>
+            <p className="mt-1 text-xs text-stone-500">to open the next chapter</p>
           </div>
-        </>
+        </div>
       )}
 
-      <div className="relative z-0 pt-4 pb-4">
-        {/* Scroll header with wax seal effect */}
-        <div className="flex items-start justify-between mb-4">
-          <div className="flex-1">
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-2xl">📜</span>
-              <h3 className="text-xl font-display font-bold text-stone-800">{title}</h3>
+      {isUnlocked && (
+        <div className="relative z-10">
+          {!rockOpened ? (
+            <button
+              type="button"
+              onClick={() => setRockOpened(true)}
+              className="flex min-h-[220px] w-full flex-col items-center justify-center rounded-xl border-2 border-stone-400/40 bg-gradient-to-b from-stone-300/40 to-stone-500/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
+            >
+              <span className="animate-pulse text-7xl drop-shadow-lg sm:text-8xl">🪨</span>
+              <p className="mt-3 font-bold text-stone-700">Strike the Rock</p>
+              <p className="text-sm text-stone-500">{title} • Exodus {passageRef}</p>
+            </button>
+          ) : (
+            <div className="relative overflow-hidden rounded-xl border-2 border-desert/40 bg-gradient-to-br from-amber-50 via-parchment to-amber-100 p-4 shadow-inner sm:p-5">
+              <div className="absolute inset-x-0 -top-2 h-3 animate-pulse rounded-full bg-gradient-to-r from-sea-blue/30 via-sea-light/60 to-sea-blue/30" />
+
+              {isSubmitted && (
+                <div className="mb-4 flex items-center justify-center gap-2 rounded-lg border border-gold/50 bg-gold/15 py-2 text-stone-800">
+                  <span className="text-2xl">🙌</span>
+                  <span className="font-bold">Checkpoint Complete</span>
+                  <span className="text-2xl">🎺</span>
+                </div>
+              )}
+
+              <div className="mb-4 flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-lg font-bold text-stone-800 sm:text-xl">{title}</h3>
+                  <p className="text-sm italic text-stone-600">📖 Exodus {passageRef}</p>
+                </div>
+                {isSubmitted && (
+                  <span className="shrink-0 rounded-full bg-gold px-3 py-1 text-xs font-bold text-stone-800 sm:text-sm">✓ Complete</span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <Link href={`/quiz/${id}`} className="btn-primary text-center text-sm !px-3 !py-3">
+                  🔥 {isSubmitted ? 'Review Quiz' : 'Begin Quiz'}
+                </Link>
+                <Link href={`/quiz/${id}/learnings`} className="rounded-lg border-2 border-burning-orange bg-burning-orange/10 px-3 py-3 text-center text-sm font-bold text-burning-orange transition hover:bg-burning-orange/20">
+                  📜 Share Learning
+                </Link>
+                <Link href={`/quiz/${id}/crossword`} className="rounded-lg border-2 border-sea-blue bg-sea-blue/10 px-3 py-3 text-center text-sm font-bold text-sea-blue transition hover:bg-sea-blue/20">
+                  🧩 Crossword
+                </Link>
+              </div>
             </div>
-            <p className="text-stone-600 text-sm italic ml-9">📖 {passageRef}</p>
-          </div>
-          {isSubmitted && (
-            <span className="bg-gradient-to-r from-gold to-gold-dark text-stone-800 px-4 py-2 rounded-full text-sm font-bold shadow-lg animate-pulse">
-              🔥 +{score} pts
-            </span>
           )}
         </div>
-        
-        {/* Decorative divider */}
-        <div className="flex items-center gap-2 my-4">
-          <div className="flex-1 h-px bg-gradient-to-r from-transparent via-desert to-transparent" />
-          <span className="text-desert">✦</span>
-          <div className="flex-1 h-px bg-gradient-to-r from-transparent via-desert to-transparent" />
-        </div>
-        
-        {isUnlocked && (
-          <div className="flex gap-2 flex-wrap">
-            <Link
-              href={`/quiz/${id}`}
-              className={`px-4 py-2 rounded-lg font-bold text-sm transition-all transform hover:scale-105 ${
-                isSubmitted
-                  ? 'bg-sea-blue/10 text-sea-blue border-2 border-sea-blue hover:bg-sea-blue/20 hover:shadow-lg'
-                  : 'btn-primary text-sm !px-4 !py-2'
-              }`}
-            >
-              {isSubmitted ? '📖 Review Scroll' : '🔥 Begin Quest'}
-            </Link>
-            <Link
-              href={`/quiz/${id}/learnings`}
-              className="px-4 py-2 rounded-lg font-bold text-sm bg-burning-orange/10 text-burning-orange border-2 border-burning-orange hover:bg-burning-orange/20 transition-all transform hover:scale-105 hover:shadow-lg"
-            >
-              ✉️ Team Wisdom
-            </Link>
-            <Link
-              href={`/quiz/${id}/crossword`}
-              className="px-4 py-2 rounded-lg font-bold text-sm bg-purple-500/10 text-purple-700 border-2 border-purple-500 hover:bg-purple-500/20 transition-all transform hover:scale-105 hover:shadow-lg"
-            >
-              🧩 Sacred Puzzle
-            </Link>
-          </div>
-        )}
-      </div>
+      )}
     </div>
   );
 }

@@ -251,7 +251,7 @@ export async function saveLearning(quizId: number, content: string) {
   return { success: true };
 }
 
-export async function saveCrosswordProgress(quizId: number, progressData: string, completed: boolean) {
+export async function saveCrosswordProgress(quizId: number, progressData: string, completed: boolean, submitted = false) {
   await initDb();
   const db = getDb();
   
@@ -271,13 +271,13 @@ export async function saveCrosswordProgress(quizId: number, progressData: string
 
   if (existing.rows.length > 0) {
     await db.execute({
-      sql: 'UPDATE crossword_progress SET progress_data = ?, completed = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND quiz_id = ?',
-      args: [progressData, completed ? 1 : 0, session.id, quizId],
+      sql: 'UPDATE crossword_progress SET progress_data = ?, completed = ?, submitted = CASE WHEN submitted = 1 OR ? = 1 THEN 1 ELSE 0 END, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND quiz_id = ?',
+      args: [progressData, completed ? 1 : 0, submitted ? 1 : 0, session.id, quizId],
     });
   } else {
     await db.execute({
-      sql: 'INSERT INTO crossword_progress (user_id, quiz_id, completed, progress_data) VALUES (?, ?, ?, ?)',
-      args: [session.id, quizId, completed ? 1 : 0, progressData],
+      sql: 'INSERT INTO crossword_progress (user_id, quiz_id, completed, submitted, progress_data) VALUES (?, ?, ?, ?, ?)',
+      args: [session.id, quizId, completed ? 1 : 0, submitted ? 1 : 0, progressData],
     });
   }
 
@@ -492,5 +492,26 @@ export async function adminDeleteUser(userId: number) {
   revalidatePath('/');
   revalidatePath('/leaderboard');
   revalidatePath('/team-progress');
+  return { success: true };
+}
+
+export async function adminToggleAnswers(quizId: number, unlocked: boolean) {
+  await initDb();
+  const db = getDb();
+
+  const { requireAdmin } = await import('@/lib/auth');
+  try {
+    await requireAdmin();
+  } catch {
+    return { error: 'Admin access required' };
+  }
+
+  await db.execute({
+    sql: 'UPDATE quizzes SET answers_unlocked = ? WHERE id = ?',
+    args: [unlocked ? 1 : 0, quizId],
+  });
+
+  revalidatePath('/admin');
+  revalidatePath(`/quiz/${quizId}`);
   return { success: true };
 }

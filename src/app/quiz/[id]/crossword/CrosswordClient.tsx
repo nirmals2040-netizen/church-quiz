@@ -43,11 +43,8 @@ export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted
     const newGrid = { ...grid, [key]: letter };
     setGrid(newGrid);
 
-    // Auto-save
+    // Auto-save only; completion is determined by the Submit button.
     saveCrosswordProgress(quizId, JSON.stringify(newGrid), false);
-
-    // Check if completed
-    checkCompletion(newGrid);
 
     // Move to next cell
     moveToNext(row, col, activeDirection);
@@ -158,7 +155,7 @@ export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted
     setSubmitMessage('');
 
     const allCorrect = checkCompletion(grid, false);
-    const result = await saveCrosswordProgress(quizId, JSON.stringify(grid), allCorrect);
+    const result = await saveCrosswordProgress(quizId, JSON.stringify(grid), allCorrect, true);
 
     if (result.error) {
       setSubmitMessage(result.error);
@@ -167,7 +164,7 @@ export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted
       setSubmitMessage('Crossword submitted successfully!');
     } else {
       setCompleted(false);
-      setSubmitMessage('Not quite yet — complete every clue and check your answers.');
+      setSubmitMessage('Crossword submitted! It is saved with your current answers.');
     }
 
     setSaving(false);

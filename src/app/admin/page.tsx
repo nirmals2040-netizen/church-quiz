@@ -68,6 +68,7 @@ export default async function AdminPage() {
             passage_ref: q.passage_ref as string,
             passage_text: q.passage_text as string,
             is_unlocked: (q.is_unlocked as number) === 1,
+            answers_unlocked: (q.answers_unlocked as number) === 1,
             sort_order: q.sort_order as number,
             questions: questionRows.rows
               .filter(row => Number(row.quiz_id) === Number(q.id))

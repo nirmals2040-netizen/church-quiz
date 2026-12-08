@@ -43,6 +43,18 @@ export default async function CrosswordPage({ params }: { params: { id: string }
   const savedProgress = progress.rows.length > 0 ? JSON.parse(progress.rows[0].progress_data as string) : {};
   const isCompleted = progress.rows.length > 0 && (progress.rows[0].completed as number) === 1;
 
+  const quizSubmission = await db.execute({
+    sql: 'SELECT id FROM quiz_submissions WHERE user_id = ? AND quiz_id = ?',
+    args: [currentUser.id, quizId],
+  });
+
+  const learning = await db.execute({
+    sql: 'SELECT id FROM learnings WHERE user_id = ? AND quiz_id = ?',
+    args: [currentUser.id, quizId],
+  });
+
+  const prerequisitesComplete = quizSubmission.rows.length > 0 && learning.rows.length > 0;
+
   return (
     <main className="min-h-screen bg-gradient-to-b from-parchment via-sand to-parchment">
       {/* Header */}
@@ -71,7 +83,21 @@ export default async function CrosswordPage({ params }: { params: { id: string }
           )}
         </div>
 
-        {puzzleData ? (
+        {!prerequisitesComplete ? (
+          <div className="card-parchment text-center py-12">
+            <span className="text-4xl">🔒</span>
+            <h2 className="text-2xl font-bold text-stone-800 mt-4">Crossword Locked</h2>
+            <p className="text-stone-600 mt-3">Complete the quiz and share your learning before opening the crossword.</p>
+            <div className="flex flex-col sm:flex-row justify-center gap-3 mt-6">
+              {quizSubmission.rows.length === 0 && (
+                <Link href={`/quiz/${quizId}`} className="btn-primary">Complete the Quiz</Link>
+              )}
+              {learning.rows.length === 0 && (
+                <Link href={`/quiz/${quizId}/learnings`} className="btn-secondary">Share Your Learning</Link>
+              )}
+            </div>
+          </div>
+        ) : puzzleData ? (
           <CrosswordClient
             quizId={quizId}
             puzzleData={puzzleData}

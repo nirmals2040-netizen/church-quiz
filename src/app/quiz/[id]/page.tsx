@@ -69,7 +69,7 @@ export default async function QuizPage({ params }: { params: { id: string } }) {
 
   // Get correct answers if already submitted (for review)
   let correctAnswers: Record<number, number[]> = {};
-  if (alreadySubmitted) {
+  if (alreadySubmitted && answersUnlocked) {
     const allQuestions = await db.execute({
       sql: 'SELECT id, correct_options FROM questions WHERE quiz_id = ?',
       args: [quizId],
@@ -78,6 +78,8 @@ export default async function QuizPage({ params }: { params: { id: string } }) {
       correctAnswers[q.id as number] = JSON.parse(q.correct_options as string);
     }
   }
+
+  const answersUnlocked = (quizData.answers_unlocked as number) === 1;
 
   return (
     <main className="min-h-screen bg-gradient-to-b from-parchment via-sand to-parchment">
@@ -164,10 +166,16 @@ export default async function QuizPage({ params }: { params: { id: string } }) {
               <h2 className="text-3xl font-display font-bold text-stone-800 mt-4 mb-2">Quest Complete!</h2>
               <div className="flex items-center justify-center gap-4 my-4">
                 <div className="h-px w-16 bg-gradient-to-r from-transparent to-gold" />
-                <p className="text-5xl font-bold text-gold-dark animate-pulse">🔥 {previousScore} pts</p>
+                {answersUnlocked ? (
+                  <p className="text-5xl font-bold text-gold-dark animate-pulse">🔥 {previousScore} pts</p>
+                ) : (
+                  <p className="text-xl font-bold text-stone-600 italic">Score hidden until the answer key is unlocked</p>
+                )}
                 <div className="h-px w-16 bg-gradient-to-l from-transparent to-gold" />
               </div>
-              <p className="text-stone-600 italic">Review your sacred knowledge below</p>
+              <p className="text-stone-600 italic">
+                {answersUnlocked ? 'Use View Answer Key when you are ready.' : 'Your submitted answers are saved. Results will be revealed by the admin.'}
+              </p>
             </div>
           </div>
         ) : (
@@ -204,6 +212,7 @@ export default async function QuizPage({ params }: { params: { id: string } }) {
           previousScore={previousScore}
           correctAnswers={correctAnswers}
           deadlineMs={deadlineMs}
+          answersUnlocked={answersUnlocked}
         />
       </section>
     </main>
