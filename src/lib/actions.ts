@@ -442,3 +442,55 @@ export async function adminSetTeamRole(userId: number, role: 'member' | 'captain
   revalidatePath('/team-progress');
   return { success: true };
 }
+
+export async function adminDeleteUser(userId: number) {
+  await initDb();
+  const db = getDb();
+
+  const { requireAdmin, requireAuth } = await import('@/lib/auth');
+  let admin;
+  try {
+    admin = await requireAuth();
+    await requireAdmin();
+  } catch {
+    return { error: 'Admin access required' };
+  }
+
+  if (admin.id === userId) {
+    return { error: 'You cannot delete your own admin account' };
+  }
+
+  const submissions = await db.execute({
+    sql: 'SELECT score FROM quiz_submissions WHERE user_id = ?',
+    args: [userId],
+  });
+
+  const user = await db.execute({
+    sql: 'SELECT team_id FROM users WHERE id = ?',
+    args: [userId],
+  });
+
+  if (user.rows.length === 0) {
+    return { error: 'User not found' };
+  }
+
+  let submittedScore = 0;
+  for (const submission of submissions.rows) {
+    submittedScore += submission.score as number;
+  }
+
+  await db.batch([
+    { sql: 'UPDATE teams SET total_score = total_score - ? WHERE id = ?', args: [submittedScore, user.rows[0].team_id] },
+    { sql: 'DELETE FROM quiz_attempts WHERE user_id = ?', args: [userId] },
+    { sql: 'DELETE FROM quiz_submissions WHERE user_id = ?', args: [userId] },
+    { sql: 'DELETE FROM learnings WHERE user_id = ?', args: [userId] },
+    { sql: 'DELETE FROM crossword_progress WHERE user_id = ?', args: [userId] },
+    { sql: 'DELETE FROM users WHERE id = ?', args: [userId] },
+  ], 'write');
+
+  revalidatePath('/admin');
+  revalidatePath('/');
+  revalidatePath('/leaderboard');
+  revalidatePath('/team-progress');
+  return { success: true };
+}

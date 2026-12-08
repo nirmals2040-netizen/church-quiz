@@ -1,6 +1,6 @@
 'use client';
 
-import { adminToggleQuiz, adminResetUser, adminAddQuestion, adminDeleteQuestion, adminSetTeamRole } from '@/lib/actions';
+import { adminToggleQuiz, adminResetUser, adminDeleteUser, adminAddQuestion, adminDeleteQuestion, adminSetTeamRole } from '@/lib/actions';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -91,6 +91,14 @@ export function AdminClient({ quizzes, users, teams }: Props) {
   const handleDeleteQuestion = async (questionId: number) => {
     if (!confirm('Are you sure you want to delete this question?')) return;
     await adminDeleteQuestion(questionId);
+    router.refresh();
+  };
+
+  const handleDeleteUser = async (userId: number, userName: string) => {
+    if (!confirm(`Permanently delete ${userName}? This will remove their account, quiz submissions, learnings, and progress.`)) {
+      return;
+    }
+    await adminDeleteUser(userId);
     router.refresh();
   };
 
@@ -283,6 +291,12 @@ export function AdminClient({ quizzes, users, teams }: Props) {
                         className="bg-red-100 text-red-700 px-3 py-1 rounded text-sm font-bold hover:bg-red-200 transition"
                       >
                         Reset
+                      </button>
+                      <button
+                        onClick={() => handleDeleteUser(user.id, user.name)}
+                        className="ml-2 bg-red-100 text-red-700 px-3 py-1 rounded text-sm font-bold hover:bg-red-200 transition"
+                      >
+                        Delete
                       </button>
                     </td>
                   </tr>
