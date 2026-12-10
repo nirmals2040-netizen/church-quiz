@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, useTransition } from 'react';
+import { Fragment, useMemo, useState, useTransition } from 'react';
 import {
   adminAddQuestion,
   adminApproveUser,
@@ -13,6 +13,7 @@ import {
   adminRejectUser,
   adminResetUser,
   adminSaveCrossword,
+  adminSetPassword,
   adminSetQuizFlag,
   adminSetTeamRole,
   adminUpdateQuestion,
@@ -357,6 +358,16 @@ function QuizCard({ quiz }: { quiz: AdminQuiz }) {
 function UsersTab({ users, myId }: { users: AdminUser[]; myId: number }) {
   const { run, pending, error } = useAction();
   const [query, setQuery] = useState('');
+  const [pwFor, setPwFor] = useState<number | null>(null);
+  const [newPw, setNewPw] = useState('');
+  const [pwShown, setPwShown] = useState(false);
+  const [pwDone, setPwDone] = useState('');
+  const openPassword = (id: number) => {
+    setPwFor(pwFor === id ? null : id);
+    setNewPw('');
+    setPwShown(false);
+    setPwDone('');
+  };
   const waiting = users.filter(u => !u.approved);
   const q = query.trim().toLowerCase();
   const members = users.filter(u => u.approved && (!q || u.name.toLowerCase().includes(q) || u.username.includes(q) || u.teamName.toLowerCase().includes(q)));
@@ -402,7 +413,8 @@ function UsersTab({ users, myId }: { users: AdminUser[]; myId: number }) {
             </thead>
             <tbody>
               {members.map(u => (
-                <tr key={u.id} className="border-b border-desert/20 transition-colors hover:bg-white/40 dark:border-[#2d3768]/60 dark:hover:bg-white/5">
+                <Fragment key={u.id}>
+                <tr className="border-b border-desert/20 transition-colors hover:bg-white/40 dark:border-[#2d3768]/60 dark:hover:bg-white/5">
                   <td className="px-4 py-2.5">
                     <p className="ink font-bold">{u.name} {u.isAdmin && <span className="chip-amber ml-1">admin</span>}</p>
                     <p className="ink-soft text-xs">@{u.username}</p>
@@ -424,6 +436,9 @@ function UsersTab({ users, myId }: { users: AdminUser[]; myId: number }) {
                   <td className="ink px-4 py-2.5 font-bold">{u.totalScore}</td>
                   <td className="px-4 py-2.5">
                     <div className="flex justify-end gap-2">
+                      <button type="button" onClick={() => openPassword(u.id)} className="btn-ghost btn-sm" aria-expanded={pwFor === u.id}>
+                        Password
+                      </button>
                       <button
                         type="button"
                         disabled={pending}
@@ -445,6 +460,52 @@ function UsersTab({ users, myId }: { users: AdminUser[]; myId: number }) {
                     </div>
                   </td>
                 </tr>
+                {pwFor === u.id && (
+                  <tr className="border-b border-desert/20 bg-white/30 dark:border-[#2d3768]/60 dark:bg-white/5">
+                    <td colSpan={6} className="px-4 py-3">
+                      <form
+                        className="flex flex-wrap items-center gap-2"
+                        onSubmit={e => {
+                          e.preventDefault();
+                          const pw = newPw;
+                          run(() => adminSetPassword(u.id, pw), () => {
+                            setPwDone(`New password set for @${u.username}. Tell them to sign in with it.`);
+                            setNewPw('');
+                          });
+                        }}
+                      >
+                        <label htmlFor={`pw-${u.id}`} className="ink text-sm font-bold">
+                          New password for {u.name}
+                        </label>
+                        <input
+                          id={`pw-${u.id}`}
+                          type={pwShown ? 'text' : 'password'}
+                          value={newPw}
+                          onChange={e => {
+                            setNewPw(e.target.value);
+                            setPwDone('');
+                          }}
+                          minLength={6}
+                          required
+                          autoComplete="new-password"
+                          className="input !w-56 !py-1.5 text-sm"
+                          placeholder="At least 6 characters"
+                        />
+                        <button type="button" onClick={() => setPwShown(v => !v)} className="btn-ghost btn-sm">
+                          {pwShown ? 'Hide' : 'Show'}
+                        </button>
+                        <button type="submit" disabled={pending || newPw.length < 6} className="btn-fire btn-sm">
+                          {pending ? 'Saving…' : 'Set password'}
+                        </button>
+                        <button type="button" onClick={() => setPwFor(null)} className="btn-ghost btn-sm">
+                          Close
+                        </button>
+                        {pwDone && <span className="text-sm font-bold text-green-700 dark:text-green-400">{pwDone}</span>}
+                      </form>
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>
