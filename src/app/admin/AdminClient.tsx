@@ -61,13 +61,13 @@ function useAction() {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState('');
-  const run = (fn: () => Promise<{ error?: string }>, after?: () => void) =>
+  const run = <R extends { error?: string }>(fn: () => Promise<R>, after?: (res: R) => void) =>
     start(async () => {
       setError('');
       const res = await fn();
       if (res?.error) setError(res.error);
       else {
-        after?.();
+        after?.(res);
         router.refresh();
       }
     });
@@ -249,6 +249,14 @@ function QuizCard({ quiz }: { quiz: AdminQuiz }) {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
   const [section, setSection] = useState<'questions' | 'crossword'>('questions');
+  const [notice, setNotice] = useState('');
+  /** After a question change, say whose marks were recalculated. */
+  const rescored = (res: { rescored?: number }) =>
+    setNotice(
+      res.rescored
+        ? `Marks recalculated for ${res.rescored} member${res.rescored === 1 ? '' : 's'}. Team scores and stats are updated.`
+        : 'Saved. No one has taken this quiz yet, so no marks changed.'
+    );
 
   return (
     <div className="surface">
@@ -289,6 +297,15 @@ function QuizCard({ quiz }: { quiz: AdminQuiz }) {
 
             {section === 'questions' ? (
               <div className="mt-3 space-y-2">
+                <p className="ink-soft text-xs">
+                  Changing, adding or deleting a question re-marks everyone who already took this quiz; their overtime penalty stays the same. Edit the
+                  wording or ticks freely, but avoid removing or reordering options once people have answered: their picks are stored by position.
+                </p>
+                {notice && (
+                  <p className="rounded-xl border border-green-400 bg-green-50 px-3 py-2 text-sm font-bold text-green-800 dark:bg-green-950/40 dark:text-green-300">
+                    {notice}
+                  </p>
+                )}
                 {quiz.questions.map((q, i) =>
                   editing === q.id ? (
                     <QuestionForm
@@ -296,7 +313,7 @@ function QuizCard({ quiz }: { quiz: AdminQuiz }) {
                       initial={q}
                       saving={pending}
                       onCancel={() => setEditing(null)}
-                      onSave={v => run(() => adminUpdateQuestion(q.id, v.text, v.options, v.correct), () => setEditing(null))}
+                      onSave={v => run(() => adminUpdateQuestion(q.id, v.text, v.options, v.correct), res => { setEditing(null); rescored(res); })}
                     />
                   ) : (
                     <div key={q.id} className="surface-inset flex flex-col gap-2 p-3 sm:flex-row sm:items-start">
@@ -312,7 +329,7 @@ function QuizCard({ quiz }: { quiz: AdminQuiz }) {
                       </div>
                       <div className="flex shrink-0 gap-2 self-end sm:self-auto">
                         <button type="button" onClick={() => setEditing(q.id)} className="btn-ghost btn-sm">Edit</button>
-                        <button type="button" disabled={pending} onClick={() => confirm('Delete this question?') && run(() => adminDeleteQuestion(q.id))} className="btn-danger btn-sm">
+                        <button type="button" disabled={pending} onClick={() => confirm('Delete this question? Everyone who took this quiz will be re-marked without it.') && run(() => adminDeleteQuestion(q.id), rescored)} className="btn-danger btn-sm">
                           Delete
                         </button>
                       </div>
@@ -320,7 +337,7 @@ function QuizCard({ quiz }: { quiz: AdminQuiz }) {
                   )
                 )}
                 {adding ? (
-                  <QuestionForm saving={pending} onCancel={() => setAdding(false)} onSave={v => run(() => adminAddQuestion(quiz.id, v.text, v.options, v.correct), () => setAdding(false))} />
+                  <QuestionForm saving={pending} onCancel={() => setAdding(false)} onSave={v => run(() => adminAddQuestion(quiz.id, v.text, v.options, v.correct), res => { setAdding(false); rescored(res); })} />
                 ) : (
                   <button type="button" onClick={() => setAdding(true)} className="btn-fire btn-sm mt-2">+ Add question</button>
                 )}

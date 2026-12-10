@@ -5,7 +5,8 @@ import { createToken, requireAdmin, requireAuth, SessionUser, TeamRole } from '@
 import { cookies } from 'next/headers';
 import bcrypt from 'bcryptjs';
 import { revalidatePath } from 'next/cache';
-import { overtimePenalty, scoreQuestion } from '@/lib/scoring';
+import { overtimePenalty } from '@/lib/scoring';
+import { loadMarkableQuestions, markAnswers, rescoreQuiz } from '@/lib/rescore';
 import { notifyAdmin, siteUrl } from '@/lib/notify';
 import { buildCrossword, WordEntry } from '@/lib/crossword';
 import { hasSubmittedQuiz, learningUnlocked } from '@/lib/progress';
@@ -145,12 +146,7 @@ export async function submitQuiz(quizId: number, answers: Record<number, number[
   });
   const deadline = attempt.rows.length ? Number(attempt.rows[0].deadline_at) : submittedAt;
 
-  const questions = await db.execute({ sql: 'SELECT id, correct_options FROM questions WHERE quiz_id = ?', args: [quizId] });
-  let raw = 0;
-  for (const q of questions.rows) {
-    const chosen = (answers[Number(q.id)] || []).map(Number);
-    raw += scoreQuestion(JSON.parse(String(q.correct_options)), chosen);
-  }
+  const raw = markAnswers(await loadMarkableQuestions(db, quizId), answers);
   const penalty = overtimePenalty(deadline, submittedAt);
 
   await db.execute({
@@ -220,7 +216,7 @@ function validateQuestion(questionText: string, options: string[], correctOption
   return null;
 }
 
-export async function adminAddQuestion(quizId: number, questionText: string, options: string[], correctOptions: number[]): Promise<Result> {
+export async function adminAddQuestion(quizId: number, questionText: string, options: string[], correctOptions: number[]): Promise<RescoreResult> {
   if (!(await admin())) return { error: 'Admin access required' };
   const problem = validateQuestion(questionText, options, correctOptions);
   if (problem) return { error: problem };
@@ -230,27 +226,42 @@ export async function adminAddQuestion(quizId: number, questionText: string, opt
     sql: 'INSERT INTO questions (quiz_id, question_text, options, correct_options, sort_order) VALUES (?, ?, ?, ?, ?)',
     args: [quizId, questionText.trim(), JSON.stringify(options.map(o => o.trim())), JSON.stringify([...correctOptions].sort()), Number(maxOrder.rows[0].m || 0) + 1],
   });
-  revalidatePath('/admin');
-  return { success: true };
+  return afterQuestionChange(quizId);
 }
 
-export async function adminUpdateQuestion(questionId: number, questionText: string, options: string[], correctOptions: number[]): Promise<Result> {
+type RescoreResult = Result & { rescored?: number };
+
+/** Re-marks everyone who already took the quiz, then refreshes every page that shows marks. */
+async function afterQuestionChange(quizId: number): Promise<RescoreResult> {
+  const rescored = await rescoreQuiz(getDb(), quizId);
+  revalidatePath('/', 'layout');
+  return { success: true, rescored };
+}
+
+async function quizOfQuestion(questionId: number): Promise<number | null> {
+  const row = await getDb().execute({ sql: 'SELECT quiz_id FROM questions WHERE id = ?', args: [questionId] });
+  return row.rows.length ? Number(row.rows[0].quiz_id) : null;
+}
+
+export async function adminUpdateQuestion(questionId: number, questionText: string, options: string[], correctOptions: number[]): Promise<RescoreResult> {
   if (!(await admin())) return { error: 'Admin access required' };
   const problem = validateQuestion(questionText, options, correctOptions);
   if (problem) return { error: problem };
+  const quizId = await quizOfQuestion(questionId);
+  if (quizId === null) return { error: 'That question no longer exists' };
   await getDb().execute({
     sql: 'UPDATE questions SET question_text = ?, options = ?, correct_options = ? WHERE id = ?',
     args: [questionText.trim(), JSON.stringify(options.map(o => o.trim())), JSON.stringify([...correctOptions].sort()), questionId],
   });
-  revalidatePath('/admin');
-  return { success: true };
+  return afterQuestionChange(quizId);
 }
 
-export async function adminDeleteQuestion(questionId: number): Promise<Result> {
+export async function adminDeleteQuestion(questionId: number): Promise<RescoreResult> {
   if (!(await admin())) return { error: 'Admin access required' };
+  const quizId = await quizOfQuestion(questionId);
+  if (quizId === null) return { error: 'That question no longer exists' };
   await getDb().execute({ sql: 'DELETE FROM questions WHERE id = ?', args: [questionId] });
-  revalidatePath('/admin');
-  return { success: true };
+  return afterQuestionChange(quizId);
 }
 
 export async function adminSaveCrossword(quizId: number, entries: WordEntry[]): Promise<Result & { unplaced?: string[] }> {
