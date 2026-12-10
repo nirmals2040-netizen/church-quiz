@@ -2,7 +2,8 @@ import { getDb, initDb } from '@/lib/db';
 import { getSession } from '@/lib/auth';
 import Link from 'next/link';
 import { LogoutButton } from '@/components/LogoutButton';
-import { QuizCard } from '@/components/QuizCard';
+import { JourneyMap, type JourneyQuiz } from '@/components/journey/JourneyMap';
+import { ThemeToggle } from '@/components/journey/ThemeToggle';
 
 export const dynamic = 'force-dynamic';
 
@@ -99,130 +100,64 @@ export default async function HomePage() {
     args: [session.team_id],
   });
 
-  const submittedQuizIds = new Set(submissions.rows.map(r => r.quiz_id as number));
   const teamScore = (teamInfo.rows[0]?.total_score as number) || 0;
 
+  const journey: JourneyQuiz[] = quizzes.rows.map(quiz => {
+    const submission = submissions.rows.find(r => r.quiz_id === quiz.id);
+    return {
+      id: quiz.id as number,
+      title: quiz.title as string,
+      passageRef: quiz.passage_ref as string,
+      isUnlocked: (quiz.is_unlocked as number) === 1,
+      isSubmitted: Boolean(submission),
+      score: submission ? (submission.score as number) : undefined,
+    };
+  });
+  const completed = journey.filter(q => q.isSubmitted).length;
+
   return (
-    <main className="min-h-screen bg-gradient-to-b from-parchment via-sand to-parchment">
-      {/* Header */}
-      <header className="bg-stone-800 text-parchment shadow-xl">
-        <div className="max-w-6xl mx-auto px-4 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="text-3xl">🔥</span>
-            <h1 className="text-xl sm:text-2xl font-display font-bold text-gold-gradient">Exodus Quiz</h1>
+    <main className="min-h-screen overflow-x-hidden bg-[#e7c58c] transition-colors duration-1000 dark:bg-[#0d1330]">
+      <header className="relative z-30 border-b border-black/10 bg-gradient-to-r from-[#3b2614] via-[#4a3019] to-[#3b2614] text-parchment shadow-xl transition-colors duration-1000 dark:border-orange-500/20 dark:from-[#070b1f] dark:via-[#121a3d] dark:to-[#070b1f]">
+        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <h1 className="font-display text-2xl font-bold text-gold-gradient sm:text-3xl">Exodus Quest</h1>
+              <p className="font-serif text-xs italic text-parchment/60">From Egypt to Sinai &middot; Exodus 1&ndash;20</p>
+            </div>
+            <div className="rounded-xl border border-gold/30 bg-black/20 px-4 py-1.5 text-center">
+              <p className="text-[10px] uppercase tracking-widest text-parchment/60">Team glory</p>
+              <p className="font-display text-2xl font-bold leading-none text-gold">{teamScore}</p>
+            </div>
           </div>
-          <div className="flex items-center gap-2 sm:gap-4 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
-            <div className="text-right">
-              <p className="text-sm text-parchment/60">Welcome,</p>
-              <p className="font-bold">{session.name}</p>
+          <nav className="flex items-center gap-2 overflow-x-auto pb-1 text-sm lg:pb-0">
+            <div className="mr-1 whitespace-nowrap rounded-lg bg-black/20 px-3 py-1.5">
+              <span className="text-parchment/60">{session.name}</span>
+              <span className="mx-1.5 text-parchment/30">|</span>
+              <span className="font-bold text-gold">{session.team_name}</span>
             </div>
-            <div className="bg-stone-700 rounded-lg px-4 py-2">
-              <p className="text-xs text-parchment/60">Team</p>
-              <p className="font-bold text-gold">{session.team_name}</p>
-            </div>
-            <Link href="/leaderboard" className="bg-sea-blue/20 border border-sea-light rounded-lg px-4 py-2 hover:bg-sea-blue/30 transition">
-              🏆 Leaderboard
+            <span className="whitespace-nowrap rounded-lg bg-black/20 px-3 py-1.5 text-parchment/80">
+              {completed}/{journey.length} checkpoints
+            </span>
+            <Link href="/leaderboard" className="whitespace-nowrap rounded-lg border border-sea-light/60 bg-sea-blue/20 px-3 py-1.5 transition hover:bg-sea-blue/30">
+              Leaderboard
             </Link>
             {(['captain', 'vice-captain'].includes(session.team_role) || session.is_admin) && (
-              <Link href="/team-progress" className="bg-gold/20 border border-gold/50 rounded-lg px-4 py-2 hover:bg-gold/30 transition">
-                📋 Team Progress
+              <Link href="/team-progress" className="whitespace-nowrap rounded-lg border border-gold/50 bg-gold/20 px-3 py-1.5 transition hover:bg-gold/30">
+                Team Progress
               </Link>
             )}
             {session.is_admin && (
-              <Link href="/admin" className="bg-burning-orange/20 border border-burning-orange rounded-lg px-4 py-2 hover:bg-burning-orange/30 transition">
-                ⚙️ Admin
+              <Link href="/admin" className="whitespace-nowrap rounded-lg border border-burning-orange bg-burning-orange/20 px-3 py-1.5 transition hover:bg-burning-orange/30">
+                Admin
               </Link>
             )}
+            <ThemeToggle />
             <LogoutButton />
-          </div>
+          </nav>
         </div>
       </header>
 
-      {/* Team Score Banner */}
-      <div className="bg-gradient-to-r from-stone-800 via-stone-700 to-stone-800 py-8 relative overflow-hidden">
-        {/* Animated desert wind effect */}
-        <div className="absolute inset-0 opacity-10">
-          <div className="absolute w-full h-full desert-wind">
-            <div className="absolute top-10 left-0 w-2 h-2 bg-sand rounded-full" />
-            <div className="absolute top-20 left-0 w-1 h-1 bg-sand rounded-full" style={{ animationDelay: '2s' }} />
-            <div className="absolute top-32 left-0 w-1.5 h-1.5 bg-sand rounded-full" style={{ animationDelay: '4s' }} />
-          </div>
-        </div>
-        
-        <div className="max-w-6xl mx-auto px-4 text-center relative z-10">
-          <div className="flex items-center justify-center gap-3 mb-2">
-            <span className="text-3xl">⚔️</span>
-            <p className="text-parchment/60 text-sm uppercase tracking-widest font-bold">Team Glory</p>
-            <span className="text-3xl">⚔️</span>
-          </div>
-          <div className="relative inline-block">
-            <p className="text-6xl font-bold text-gold-gradient animate-pulse">{teamScore}</p>
-            <div className="absolute -top-2 -right-4 text-2xl animate-bounce">🔥</div>
-          </div>
-          <p className="text-parchment/40 text-sm mt-2 italic">
-            {submittedQuizIds.size} of {quizzes.rows.length} sacred quests completed
-          </p>
-        </div>
-      </div>
-
-      {/* Quiz Cards */}
-      <div className="max-w-6xl mx-auto px-4 py-12">
-        <h2 className="text-3xl font-display font-bold text-stone-800 mb-8 text-center">
-          Your Journey Through Exodus
-        </h2>
-
-        {/* Progress Path */}
-        <div className="relative mb-16">
-          <div className="absolute top-1/2 left-0 right-0 h-3 bg-gradient-to-r from-stone-300 via-stone-400 to-stone-300 rounded-full -translate-y-1/2 shadow-inner" />
-          <div
-            className="absolute top-1/2 left-0 h-3 bg-gradient-to-r from-burning-orange via-burning-red to-gold rounded-full -translate-y-1/2 transition-all duration-1000 shadow-lg"
-            style={{ width: `${(submittedQuizIds.size / quizzes.rows.length) * 100}%` }}
-          >
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-pulse" />
-          </div>
-
-          <div className="relative flex justify-between">
-            {quizzes.rows.map((quiz: any, i: number) => {
-              const isSubmitted = submittedQuizIds.has(quiz.id as number);
-              const isUnlocked = (quiz.is_unlocked as number) === 1;
-              const milestones = ['🏜️', '🌊', '⛰️', '🔥', '📜'];
-
-              return (
-                <div key={quiz.id as number} className="flex flex-col items-center group">
-                  <div className={`w-12 h-12 rounded-full border-4 flex items-center justify-center text-lg font-bold transition-all duration-300 transform group-hover:scale-110
-                    ${isSubmitted ? 'bg-gradient-to-br from-gold to-gold-dark border-gold-dark text-stone-800 shadow-lg animate-pulse' :
-                      isUnlocked ? 'bg-white border-burning-orange text-burning-orange shadow-md hover:shadow-xl' :
-                      'bg-stone-200 border-stone-400 text-stone-400'}`}>
-                    {isSubmitted ? '🔥' : milestones[i]}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Quiz Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {quizzes.rows.map((quiz) => {
-            const isSubmitted = submittedQuizIds.has(quiz.id as number);
-            const isUnlocked = (quiz.is_unlocked as number) === 1;
-            const score = submissions.rows.find(r => r.quiz_id === quiz.id)?.score as number | undefined;
-
-            return (
-              <QuizCard
-                key={quiz.id as number}
-                id={quiz.id as number}
-                title={quiz.title as string}
-                passageRef={quiz.passage_ref as string}
-                isUnlocked={isUnlocked}
-                isSubmitted={isSubmitted}
-                score={score}
-              />
-            );
-          })}
-        </div>
-      </div>
+      <JourneyMap quizzes={journey} userId={session.id} />
     </main>
   );
 }
-
