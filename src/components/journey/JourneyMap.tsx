@@ -166,6 +166,34 @@ export function JourneyMap({ quizzes, userId }: { quizzes: JourneyQuiz[]; userId
     window.location.reload();
   };
 
+  // March the caravan along the road. The position is written straight into the SVG transform
+  // attribute each frame: CSS transforms on SVG groups are not applied reliably in every browser
+  // (Safari left the people and the pillar floating in the sky).
+  const caravanRef = useRef<SVGGElement>(null);
+  const onArriveRef = useRef(onArrive);
+  onArriveRef.current = onArrive;
+  useEffect(() => {
+    const g = caravanRef.current;
+    if (!walk || !g) return;
+    const last = walk.xs.length - 1;
+    const start = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / (walk.duration * 1000));
+      const f = t * last;
+      const i = Math.floor(f);
+      const k = f - i;
+      const j = Math.min(last, i + 1);
+      const x = walk.xs[i] + (walk.xs[j] - walk.xs[i]) * k;
+      const y = walk.ys[i] + (walk.ys[j] - walk.ys[i]) * k;
+      g.setAttribute('transform', `translate(${x} ${y})`);
+      if (t < 1) frame = requestAnimationFrame(tick);
+      else onArriveRef.current();
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [walk]);
+
   const caravanPos = useMemo(() => {
     if (!geo || !pathRef.current) return null;
     return pointAt(restLength(stage, geo.cps));
@@ -227,11 +255,9 @@ export function JourneyMap({ quizzes, userId }: { quizzes: JourneyQuiz[]; userId
 
               {/* The people of Israel, led by Moses */}
               {caravanPos && (
-                <motion.g
-                  initial={false}
-                  animate={walk ? { x: walk.xs, y: walk.ys } : { x: caravanPos.x, y: caravanPos.y }}
-                  transition={walk ? { duration: walk.duration, ease: 'linear' } : { duration: 0 }}
-                  onAnimationComplete={onArrive}
+                <g
+                  ref={caravanRef}
+                  transform={walk ? `translate(${walk.xs[0]} ${walk.ys[0]})` : `translate(${caravanPos.x} ${caravanPos.y})`}
                 >
                   <g transform="scale(1.55)">
                     <Caravan mode={mode} isNight={isNight} />
@@ -259,7 +285,7 @@ export function JourneyMap({ quizzes, userId }: { quizzes: JourneyQuiz[]; userId
                       })}
                     </g>
                   )}
-                </motion.g>
+                </g>
               )}
 
               {/* Checkpoints */}
