@@ -309,6 +309,17 @@ export async function adminSetTeamRole(userId: number, role: TeamRole): Promise<
   return { success: true };
 }
 
+/** For a member who forgot their password: the admin sets a new one and tells them. */
+export async function adminSetPassword(userId: number, newPassword: string): Promise<Result> {
+  if (!(await admin())) return { error: 'Admin access required' };
+  if (typeof newPassword !== 'string' || newPassword.length < 6) return { error: 'The new password must be at least 6 characters' };
+  if (newPassword.length > 200) return { error: 'That password is too long' };
+  const hash = await bcrypt.hash(newPassword, 10);
+  const res = await getDb().execute({ sql: 'UPDATE users SET password_hash = ? WHERE id = ?', args: [hash, userId] });
+  if (res.rowsAffected === 0) return { error: 'That member no longer exists' };
+  return { success: true };
+}
+
 /** Wipes a member's progress so they start the journey again from the first quiz. */
 export async function adminResetUser(userId: number): Promise<Result> {
   if (!(await admin())) return { error: 'Admin access required' };
