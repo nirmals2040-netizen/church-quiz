@@ -1,121 +1,114 @@
 'use client';
 
 import { saveLearning } from '@/lib/actions';
-import { useState } from 'react';
+import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 
 interface Learning {
   id: number;
   content: string;
-  user_name: string;
-  created_at: string;
+  userName: string;
+  mine: boolean;
+  createdAt: string;
 }
 
 interface Props {
   quizId: number;
+  teamName: string;
+  teamColor: string;
   hasSubmitted: boolean;
   learnings: Learning[];
 }
 
-export function LearningsClient({ quizId, hasSubmitted, learnings }: Props) {
+function Seal({ color, letter, size = 44 }: { color: string; letter: string; size?: number }) {
+  return (
+    <span
+      className="wax-seal shrink-0"
+      style={{ width: size, height: size, fontSize: size * 0.42, background: `radial-gradient(circle at 35% 30%, ${color}, #3a0d08 120%)` }}
+      aria-hidden
+    >
+      {letter}
+    </span>
+  );
+}
+
+export function LearningsClient({ quizId, teamName, teamColor, hasSubmitted, learnings }: Props) {
+  const router = useRouter();
   const [content, setContent] = useState('');
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(hasSubmitted);
   const [error, setError] = useState('');
-  const router = useRouter();
 
-  const handleSubmit = async () => {
+  const share = async () => {
     if (!content.trim()) return;
     setSaving(true);
     setError('');
-    
     const result = await saveLearning(quizId, content);
-    
+    setSaving(false);
     if (result.error) {
       setError(result.error);
-    } else {
-      setSaved(true);
-      setContent('');
-      router.refresh();
+      return;
     }
-    setSaving(false);
+    setContent('');
+    router.refresh();
   };
 
   return (
-    <div className="space-y-8">
-      {/* Write your learning */}
-      {!saved ? (
-        <div className="card-parchment">
-          <h2 className="text-xl font-display font-bold text-stone-800 mb-4 flex items-center gap-2">
-            <span>📝</span> Write Your Learning
-          </h2>
-          {error && (
-            <div className="bg-red-900/30 border border-red-500 text-red-300 px-4 py-3 rounded-lg mb-4">
-              {error}
-            </div>
-          )}
+    <div className="space-y-10">
+      {!hasSubmitted ? (
+        <div className="scroll-sheet">
+          <p className="text-center font-display text-2xl font-bold">What did God teach you?</p>
+          <p className="mt-1 text-center text-sm italic opacity-70">
+            Write it down like a letter to your people. Only {teamName} will read it.
+          </p>
+          {error && <p className="mt-3 rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800">{error}</p>}
           <textarea
             value={content}
             onChange={e => setContent(e.target.value)}
-            className="w-full bg-white/70 border-2 border-desert/30 rounded-lg px-4 py-3 min-h-[150px] text-stone-700 font-serif text-lg leading-relaxed focus:border-burning-orange focus:ring-2 focus:ring-burning-orange/20 outline-none transition resize-y"
-            placeholder="What did God teach you from this passage? Share your insights, questions, or reflections..."
+            maxLength={4000}
+            rows={7}
+            className="scroll-lines mt-4 w-full resize-y bg-transparent px-1 font-serif text-lg italic text-[#3b2412] outline-none placeholder:text-[#3b2412]/40"
+            placeholder="From this passage I learned…"
           />
-          <div className="flex justify-between items-center mt-4">
-            <p className="text-stone-500 text-sm">{content.length} characters</p>
-            <button
-              onClick={handleSubmit}
-              disabled={saving || !content.trim()}
-              className="btn-primary disabled:opacity-50"
-            >
-              {saving ? 'Saving...' : '📬 Share with Team'}
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <span className="text-xs opacity-60">{content.length}/4000</span>
+            <button type="button" onClick={share} disabled={saving || !content.trim()} className="btn bg-gradient-to-r from-[#8e1b14] to-[#5e0f0b] px-6 text-[#f6dcc8] shadow-md focus-visible:ring-red-900/30">
+              {saving ? 'Sealing…' : 'Seal and share with my team'}
             </button>
           </div>
         </div>
       ) : (
-        <div className="card-parchment text-center py-6">
-          <span className="text-4xl">✅</span>
-          <p className="text-stone-700 font-bold mt-2">Your learning has been shared!</p>
-          <p className="text-stone-500 text-sm">Your teammates can read it below.</p>
+        <div className="surface flex items-center gap-4">
+          <Seal color={teamColor} letter="✓" size={40} />
+          <p className="ink-muted">Your learning is sealed and shared with {teamName}. Thank you!</p>
         </div>
       )}
 
-      {/* Team Learnings */}
       <div>
-        <h2 className="text-2xl font-display font-bold text-stone-800 mb-6 text-center">
-          📜 Team Learnings ({learnings.length})
+        <h2 className="ink mb-6 text-center font-display text-2xl font-bold">
+          Letters from {teamName} <span className="ink-soft text-lg">({learnings.length})</span>
         </h2>
-        
         {learnings.length === 0 ? (
-          <div className="card-parchment text-center py-12">
-            <span className="text-4xl">📜</span>
-            <p className="text-stone-600 mt-4">No learnings shared yet. Be the first!</p>
-          </div>
+          <p className="ink-soft text-center italic">No learnings yet. Yours can be the first.</p>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {learnings.map((learning) => (
-              <article
-                key={learning.id}
-                className="relative overflow-hidden rounded-xl border-2 border-desert/50 bg-gradient-to-br from-amber-50 via-parchment to-amber-100 p-5 shadow-lg"
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
+            {learnings.map((l, i) => (
+              <motion.article
+                key={l.id}
+                initial={{ opacity: 0, y: 16, rotate: i % 2 ? 0.6 : -0.6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: Math.min(i * 0.06, 0.6) }}
+                className="scroll-sheet"
               >
-                <div className="absolute top-0 right-0 w-20 h-20 bg-gold/10 rounded-full blur-2xl" />
-                <div className="relative">
-                  <div className="flex items-center gap-3 border-b border-desert/30 pb-3 mb-4">
-                    <div className="w-9 h-9 rounded-full bg-burning-orange text-white flex items-center justify-center font-bold">
-                      {learning.user_name.charAt(0).toUpperCase()}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="font-bold text-stone-800 break-words">{learning.user_name}</p>
-                      <p className="text-stone-500 text-xs">
-                        {new Date(learning.created_at).toLocaleDateString()}
-                      </p>
-                    </div>
+                <div className="flex items-center gap-3 border-b border-[#7a4f1d]/30 pb-3">
+                  <Seal color={teamColor} letter={l.userName.charAt(0).toUpperCase()} />
+                  <div className="min-w-0">
+                    <p className="truncate font-display text-lg font-bold">{l.userName}{l.mine && ' (you)'}</p>
+                    <p className="text-xs opacity-60">{new Date(l.createdAt.replace(' ', 'T') + 'Z').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</p>
                   </div>
-                  <p className="text-stone-700 font-serif text-lg leading-relaxed whitespace-pre-wrap break-words">
-                    {learning.content}
-                  </p>
-                  <div className="mt-4 text-right text-desert/60 text-xl">❧</div>
                 </div>
-              </article>
+                <p className="mt-3 whitespace-pre-wrap break-words font-serif text-lg italic leading-relaxed">{l.content}</p>
+              </motion.article>
             ))}
           </div>
         )}

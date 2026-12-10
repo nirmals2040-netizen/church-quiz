@@ -1,0 +1,54 @@
+import type { Client } from '@libsql/client';
+
+export interface TeamStanding {
+  id: number;
+  name: string;
+  color: string;
+  members: number;
+  /** Average of every approved member's total score; members yet to play count as 0. */
+  score: number;
+  submissions: number;
+  rank: number;
+}
+
+/**
+ * Team ranking. Admin accounts are left out so the person running the quiz does not pull their
+ * team's average down. Ties share a rank.
+ */
+export async function getStandings(db: Client): Promise<TeamStanding[]> {
+  const result = await db.execute(`
+    SELECT t.id, t.name, t.color,
+      COUNT(u.id) AS members,
+      COALESCE(SUM(s.total), 0) AS total,
+      COALESCE(SUM(s.count), 0) AS submissions
+    FROM teams t
+    LEFT JOIN users u ON u.team_id = t.id AND u.is_approved = 1 AND u.is_admin = 0
+    LEFT JOIN (
+      SELECT user_id, SUM(score) AS total, COUNT(*) AS count FROM quiz_submissions GROUP BY user_id
+    ) s ON s.user_id = u.id
+    GROUP BY t.id
+  `);
+
+  const teams = result.rows.map(row => {
+    const members = Number(row.members);
+    return {
+      id: Number(row.id),
+      name: String(row.name),
+      color: String(row.color),
+      members,
+      score: members ? Math.round((Number(row.total) / members) * 10) / 10 : 0,
+      submissions: Number(row.submissions),
+      rank: 0,
+    };
+  });
+
+  teams.sort((a, b) => b.score - a.score || b.submissions - a.submissions || a.name.localeCompare(b.name));
+  teams.forEach((team, i) => {
+    team.rank = i > 0 && team.score === teams[i - 1].score ? teams[i - 1].rank : i + 1;
+  });
+  return teams;
+}
+
+export function formatScore(score: number) {
+  return Number.isInteger(score) ? String(score) : score.toFixed(1);
+}
