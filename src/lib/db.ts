@@ -15,10 +15,18 @@ export function getDb(): Client {
   return db;
 }
 
-async function addColumn(db: Client, table: string, column: string, definition: string) {
+/** Adds a column if the table lacks it. Returns true when the column was just added. */
+async function addColumn(db: Client, table: string, column: string, definition: string): Promise<boolean> {
   const columns = await db.execute(`PRAGMA table_info(${table})`);
-  if (!columns.rows.some(c => c.name === column)) {
+  if (columns.rows.some(c => c.name === column)) return false;
+  try {
     await db.execute(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    return true;
+  } catch (err) {
+    // Another server instance may have added it at the same moment.
+    const again = await db.execute(`PRAGMA table_info(${table})`);
+    if (again.rows.some(c => c.name === column)) return false;
+    throw err;
   }
 }
 
@@ -28,6 +36,8 @@ async function addColumn(db: Client, table: string, column: string, definition: 
  * - users.is_approved: new registrations wait for the admin; existing accounts stay approved
  * - quizzes.marks_unlocked: members see their own marks only after the admin reveals them
  * - quiz_submissions.raw_score / time_penalty: score before and after the overtime penalty
+ * - crossword_progress.submitted: missing from databases made by the first versions of the app;
+ *   crosswords those versions marked complete count as submitted
  */
 async function migrate(db: Client) {
   await addColumn(db, 'users', 'username', 'TEXT');
@@ -35,6 +45,9 @@ async function migrate(db: Client) {
   await addColumn(db, 'quizzes', 'marks_unlocked', 'INTEGER NOT NULL DEFAULT 0');
   await addColumn(db, 'quiz_submissions', 'raw_score', 'INTEGER');
   await addColumn(db, 'quiz_submissions', 'time_penalty', 'INTEGER NOT NULL DEFAULT 0');
+  if (await addColumn(db, 'crossword_progress', 'submitted', 'INTEGER NOT NULL DEFAULT 0')) {
+    await db.execute('UPDATE crossword_progress SET submitted = 1 WHERE completed = 1');
+  }
 
   const missing = await db.execute('SELECT id, email, name FROM users WHERE username IS NULL OR username = \'\'');
   if (missing.rows.length > 0) {
