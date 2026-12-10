@@ -2,10 +2,10 @@ const { createClient } = require('@libsql/client');
 const path = require('path');
 
 async function makeAdmin() {
-  const email = process.argv[2];
+  const login = (process.argv[2] || '').trim().toLowerCase();
   
-  if (!email) {
-    console.error('Usage: node scripts/make-admin.js <email>');
+  if (!login) {
+    console.error('Usage: node scripts/make-admin.js <username>');
     process.exit(1);
   }
 
@@ -19,16 +19,16 @@ async function makeAdmin() {
 
   try {
     const result = await db.execute({
-      sql: 'UPDATE users SET is_admin = 1 WHERE email = ?',
-      args: [email],
+      sql: 'UPDATE users SET is_admin = 1, is_approved = 1 WHERE username = ? OR lower(email) = ?',
+      args: [login, login],
     });
 
     if (result.rowsAffected === 0) {
-      console.error(`User with email "${email}" not found.`);
+      console.error(`No user "${login}" found.`);
       process.exit(1);
     }
 
-    console.log(`✅ User "${email}" is now an admin!`);
+    console.log(`✅ "${login}" is now an admin!`);
   } catch (error) {
     console.error('Error:', error.message);
     process.exit(1);

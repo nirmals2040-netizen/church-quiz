@@ -1,0 +1,163 @@
+/*
+ * Crossword layout. The admin enters words and clues; buildCrossword interlocks them on a grid
+ * and numbers the clues, producing the PuzzleData format the crossword page already plays.
+ */
+
+export type Direction = 'across' | 'down';
+
+export interface CrosswordClue {
+  clue: string;
+  answer: string;
+  number: number;
+  row: number;
+  col: number;
+  direction: Direction;
+}
+
+export interface PuzzleData {
+  across: CrosswordClue[];
+  down: CrosswordClue[];
+  grid: string[][];
+}
+
+export interface WordEntry {
+  answer: string;
+  clue: string;
+}
+
+interface Placed {
+  answer: string;
+  clue: string;
+  row: number;
+  col: number;
+  direction: Direction;
+}
+
+export const normalizeAnswer = (answer: string) => answer.toUpperCase().replace(/[^A-Z]/g, '');
+
+const key = (r: number, c: number) => `${r},${c}`;
+
+export function buildCrossword(entries: WordEntry[]): { puzzle: PuzzleData | null; unplaced: string[] } {
+  const words = entries
+    .map(e => ({ answer: normalizeAnswer(e.answer), clue: e.clue.trim() }))
+    .filter(e => e.answer.length >= 2 && e.clue)
+    .sort((a, b) => b.answer.length - a.answer.length);
+
+  if (words.length === 0) return { puzzle: null, unplaced: [] };
+
+  const letters = new Map<string, string>();
+  const dirs = new Map<string, Set<Direction>>();
+  const placed: Placed[] = [];
+
+  const put = (w: { answer: string; clue: string }, row: number, col: number, direction: Direction) => {
+    for (let i = 0; i < w.answer.length; i++) {
+      const r = direction === 'down' ? row + i : row;
+      const c = direction === 'across' ? col + i : col;
+      letters.set(key(r, c), w.answer[i]);
+      if (!dirs.has(key(r, c))) dirs.set(key(r, c), new Set());
+      dirs.get(key(r, c))!.add(direction);
+    }
+    placed.push({ ...w, row, col, direction });
+  };
+
+  /** Returns the number of crossings, or -1 if the word cannot go here. */
+  const fit = (answer: string, row: number, col: number, direction: Direction) => {
+    const dr = direction === 'down' ? 1 : 0;
+    const dc = direction === 'across' ? 1 : 0;
+    if (letters.has(key(row - dr, col - dc))) return -1;
+    if (letters.has(key(row + dr * answer.length, col + dc * answer.length))) return -1;
+    let crossings = 0;
+    for (let i = 0; i < answer.length; i++) {
+      const r = row + dr * i;
+      const c = col + dc * i;
+      const existing = letters.get(key(r, c));
+      if (existing) {
+        if (existing !== answer[i] || dirs.get(key(r, c))!.has(direction)) return -1;
+        crossings++;
+      } else if (letters.has(key(r + dc, c + dr)) || letters.has(key(r - dc, c - dr))) {
+        // A new letter may not sit right beside another word running the same way.
+        return -1;
+      }
+    }
+    return crossings;
+  };
+
+  const bounds = () => {
+    let minR = Infinity, maxR = -Infinity, minC = Infinity, maxC = -Infinity;
+    letters.forEach((_, k) => {
+      const [r, c] = k.split(',').map(Number);
+      minR = Math.min(minR, r); maxR = Math.max(maxR, r);
+      minC = Math.min(minC, c); maxC = Math.max(maxC, c);
+    });
+    return { minR, maxR, minC, maxC };
+  };
+
+  put(words[0], 0, 0, 'across');
+  let pending = words.slice(1);
+
+  // A word that cannot cross anything yet may fit once later words are down, so try twice.
+  for (let pass = 0; pass < 2 && pending.length; pass++) {
+    const still: typeof pending = [];
+    for (const w of pending) {
+      let best: { row: number; col: number; direction: Direction; score: number } | null = null;
+      for (const p of placed) {
+        for (let i = 0; i < p.answer.length; i++) {
+          for (let j = 0; j < w.answer.length; j++) {
+            if (p.answer[i] !== w.answer[j]) continue;
+            const direction: Direction = p.direction === 'across' ? 'down' : 'across';
+            const crossR = p.direction === 'down' ? p.row + i : p.row;
+            const crossC = p.direction === 'across' ? p.col + i : p.col;
+            const row = direction === 'down' ? crossR - j : crossR;
+            const col = direction === 'across' ? crossC - j : crossC;
+            const crossings = fit(w.answer, row, col, direction);
+            if (crossings < 1) continue;
+            const b = bounds();
+            const endR = direction === 'down' ? row + w.answer.length - 1 : row;
+            const endC = direction === 'across' ? col + w.answer.length - 1 : col;
+            const area =
+              (Math.max(b.maxR, endR) - Math.min(b.minR, row) + 1) * (Math.max(b.maxC, endC) - Math.min(b.minC, col) + 1);
+            const score = crossings * 1000 - area;
+            if (!best || score > best.score) best = { row, col, direction, score };
+          }
+        }
+      }
+      if (best) put(w, best.row, best.col, best.direction);
+      else still.push(w);
+    }
+    pending = still;
+  }
+
+  const { minR, maxR, minC, maxC } = bounds();
+  const grid: string[][] = Array.from({ length: maxR - minR + 1 }, () => Array(maxC - minC + 1).fill(''));
+  letters.forEach((letter, k) => {
+    const [r, c] = k.split(',').map(Number);
+    grid[r - minR][c - minC] = letter;
+  });
+
+  // Number clues in reading order; an across and a down word starting on one square share its number.
+  const starts = placed
+    .map(p => ({ ...p, row: p.row - minR, col: p.col - minC }))
+    .sort((a, b) => a.row - b.row || a.col - b.col);
+  const numbers = new Map<string, number>();
+  const across: CrosswordClue[] = [];
+  const down: CrosswordClue[] = [];
+  for (const p of starts) {
+    const k = key(p.row, p.col);
+    if (!numbers.has(k)) numbers.set(k, numbers.size + 1);
+    const clue: CrosswordClue = { ...p, number: numbers.get(k)! };
+    (p.direction === 'across' ? across : down).push(clue);
+  }
+
+  return { puzzle: { across, down, grid }, unplaced: pending.map(w => w.answer) };
+}
+
+/** Recovers the word list from a saved puzzle so the admin can edit it. */
+export const entriesFromPuzzle = (puzzle: PuzzleData): WordEntry[] =>
+  [...puzzle.across, ...puzzle.down]
+    .sort((a, b) => a.number - b.number)
+    .map(c => ({ answer: c.answer, clue: c.clue }));
+
+export function isValidPuzzle(value: unknown): value is PuzzleData {
+  const p = value as PuzzleData;
+  return !!p && Array.isArray(p.grid) && Array.isArray(p.across) && Array.isArray(p.down);
+}

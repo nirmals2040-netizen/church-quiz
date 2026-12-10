@@ -15,7 +15,59 @@ export function getDb(): Client {
   return db;
 }
 
-export async function initDb() {
+async function addColumn(db: Client, table: string, column: string, definition: string) {
+  const columns = await db.execute(`PRAGMA table_info(${table})`);
+  if (!columns.rows.some(c => c.name === column)) {
+    await db.execute(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
+}
+
+/**
+ * Brings databases created by earlier versions up to date. Every step is safe to run again.
+ * - users.username: sign-in name (accounts made with an email get the part before the @)
+ * - users.is_approved: new registrations wait for the admin; existing accounts stay approved
+ * - quizzes.marks_unlocked: members see their own marks only after the admin reveals them
+ * - quiz_submissions.raw_score / time_penalty: score before and after the overtime penalty
+ */
+async function migrate(db: Client) {
+  await addColumn(db, 'users', 'username', 'TEXT');
+  await addColumn(db, 'users', 'is_approved', 'INTEGER NOT NULL DEFAULT 1');
+  await addColumn(db, 'quizzes', 'marks_unlocked', 'INTEGER NOT NULL DEFAULT 0');
+  await addColumn(db, 'quiz_submissions', 'raw_score', 'INTEGER');
+  await addColumn(db, 'quiz_submissions', 'time_penalty', 'INTEGER NOT NULL DEFAULT 0');
+
+  const missing = await db.execute('SELECT id, email, name FROM users WHERE username IS NULL OR username = \'\'');
+  if (missing.rows.length > 0) {
+    const taken = new Set(
+      (await db.execute('SELECT username FROM users WHERE username IS NOT NULL')).rows.map(r => String(r.username))
+    );
+    for (const row of missing.rows) {
+      const source = String(row.email || row.name || 'member');
+      let base = (source.includes('@') ? source.split('@')[0] : source).toLowerCase().replace(/[^a-z0-9_.]/g, '');
+      if (base.length < 3) base = `member${row.id}`;
+      let candidate = base;
+      for (let n = 2; taken.has(candidate); n++) candidate = `${base}${n}`;
+      taken.add(candidate);
+      await db.execute({ sql: 'UPDATE users SET username = ? WHERE id = ?', args: [candidate, row.id] });
+    }
+  }
+  await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username)');
+}
+
+let ready: Promise<Client> | null = null;
+
+/** Creates and migrates the schema once per server instance; later calls reuse that work. */
+export function initDb(): Promise<Client> {
+  if (!ready) {
+    ready = setupDb().catch(err => {
+      ready = null;
+      throw err;
+    });
+  }
+  return ready;
+}
+
+async function setupDb() {
   const db = getDb();
 
   await db.execute(`
@@ -141,6 +193,8 @@ export async function initDb() {
     )
   `);
 
+  await migrate(db);
+
   // Seed default teams if none exist
   const teamCount = await db.execute(`SELECT COUNT(*) as count FROM teams`);
   if (teamCount.rows[0].count === 0) {
@@ -151,7 +205,6 @@ export async function initDb() {
       { name: 'Team Joshua', color: '#2e7d32' },
       { name: 'Team Caleb', color: '#c62828' },
       { name: 'Team Bezalel', color: '#f57f17' },
-      { name: 'Team Deborah', color: '#00838f' },
     ];
     
     for (const team of defaultTeams) {

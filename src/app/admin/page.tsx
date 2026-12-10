@@ -1,103 +1,80 @@
 import { getDb, initDb } from '@/lib/db';
 import { getSession } from '@/lib/auth';
 import { redirect } from 'next/navigation';
-import Link from 'next/link';
-import { AdminClient } from './AdminClient';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { getStandings } from '@/lib/standings';
+import { isValidPuzzle, PuzzleData } from '@/lib/crossword';
+import { AdminClient, AdminQuiz, AdminTeam, AdminUser } from './AdminClient';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminPage() {
+export default async function AdminPage({ searchParams }: { searchParams: { tab?: string } }) {
   await initDb();
   const session = await getSession();
   if (!session || !session.is_admin) redirect('/');
 
   const db = getDb();
+  const [quizzes, questions, puzzles, users, teamCounts, standings] = await Promise.all([
+    db.execute('SELECT * FROM quizzes ORDER BY sort_order'),
+    db.execute('SELECT id, quiz_id, question_text, options, correct_options FROM questions ORDER BY quiz_id, sort_order'),
+    db.execute('SELECT quiz_id, puzzle_data FROM crossword_puzzles'),
+    db.execute(`SELECT u.id, u.name, u.username, u.team_id, u.is_admin, u.team_role, u.is_approved, u.created_at, t.name AS team_name,
+                  (SELECT COUNT(*) FROM quiz_submissions WHERE user_id = u.id) AS quiz_count,
+                  (SELECT COALESCE(SUM(score), 0) FROM quiz_submissions WHERE user_id = u.id) AS total_score
+                FROM users u JOIN teams t ON t.id = u.team_id
+                ORDER BY u.is_approved, t.id, u.name`),
+    db.execute('SELECT team_id, COUNT(*) AS n FROM users GROUP BY team_id'),
+    getStandings(db),
+  ]);
 
-  const quizzes = await db.execute({
-    sql: 'SELECT * FROM quizzes ORDER BY sort_order',
-    args: [],
-  });
+  const puzzleOf = new Map<number, PuzzleData>();
+  for (const p of puzzles.rows) {
+    const data = JSON.parse(String(p.puzzle_data));
+    if (isValidPuzzle(data)) puzzleOf.set(Number(p.quiz_id), data);
+  }
 
-  const users = await db.execute({
-    sql: `SELECT u.id, u.name, u.email, u.team_id, u.is_admin, u.team_role, t.name as team_name,
-          (SELECT COUNT(*) FROM quiz_submissions WHERE user_id = u.id) as quiz_count,
-          (SELECT COALESCE(SUM(score), 0) FROM quiz_submissions WHERE user_id = u.id) as total_score
-          FROM users u 
-          JOIN teams t ON u.team_id = t.id
-          ORDER BY u.team_id, u.name`,
-    args: [],
-  });
+  const adminQuizzes: AdminQuiz[] = quizzes.rows.map(q => ({
+    id: Number(q.id),
+    title: String(q.title),
+    passageRef: String(q.passage_ref),
+    open: Number(q.is_unlocked) === 1,
+    answers: Number(q.answers_unlocked) === 1,
+    marks: Number(q.marks_unlocked) === 1,
+    crossword: puzzleOf.get(Number(q.id)) || null,
+    questions: questions.rows
+      .filter(row => Number(row.quiz_id) === Number(q.id))
+      .map(row => ({
+        id: Number(row.id),
+        text: String(row.question_text),
+        options: JSON.parse(String(row.options)) as string[],
+        correct: JSON.parse(String(row.correct_options)) as number[],
+      })),
+  }));
 
-  const teams = await db.execute({
-    sql: 'SELECT * FROM teams ORDER BY id',
-    args: [],
-  });
+  const adminUsers: AdminUser[] = users.rows.map(u => ({
+    id: Number(u.id),
+    name: String(u.name),
+    username: String(u.username),
+    teamId: Number(u.team_id),
+    teamName: String(u.team_name),
+    isAdmin: Number(u.is_admin) === 1,
+    role: String(u.team_role) as AdminUser['role'],
+    approved: Number(u.is_approved) === 1,
+    createdAt: String(u.created_at),
+    quizCount: Number(u.quiz_count),
+    totalScore: Number(u.total_score),
+  }));
 
-  const questionRows = await db.execute({
-    sql: 'SELECT id, quiz_id, question_text, options, correct_options, sort_order FROM questions ORDER BY quiz_id, sort_order',
-    args: [],
-  });
+  const countOf = new Map(teamCounts.rows.map(r => [Number(r.team_id), Number(r.n)]));
+  const adminTeams: AdminTeam[] = standings.map(t => ({ ...t, accounts: countOf.get(t.id) || 0 }));
+
+  const tab = ['quizzes', 'users', 'teams'].includes(searchParams.tab || '') ? (searchParams.tab as 'quizzes' | 'users' | 'teams') : 'quizzes';
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-parchment via-sand to-parchment">
-      {/* Header */}
-      <header className="bg-stone-800 text-parchment shadow-xl">
-        <div className="max-w-6xl mx-auto px-4 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <Link href="/" className="flex items-center gap-2 hover:text-gold transition">
-            <span>←</span>
-            <span>Back to Dashboard</span>
-          </Link>
-          <div className="flex items-center gap-4">
-            <span className="bg-burning-orange/20 border border-burning-orange rounded-lg px-3 py-1 text-sm">
-              ⚙️ Admin Panel
-            </span>
-            <div className="text-right">
-              <p className="font-bold text-gold">{session.name}</p>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <section className="max-w-6xl mx-auto px-4 py-8">
-        <h1 className="text-3xl font-display font-bold text-stone-800 mb-8">Admin Dashboard</h1>
-        
-        <AdminClient
-          quizzes={quizzes.rows.map(q => ({
-            id: q.id as number,
-            title: q.title as string,
-            passage_ref: q.passage_ref as string,
-            passage_text: q.passage_text as string,
-            is_unlocked: (q.is_unlocked as number) === 1,
-            answers_unlocked: (q.answers_unlocked as number) === 1,
-            sort_order: q.sort_order as number,
-            questions: questionRows.rows
-              .filter(row => Number(row.quiz_id) === Number(q.id))
-              .map(row => ({
-                id: row.id as number,
-                question_text: row.question_text as string,
-                options: JSON.parse(row.options as string) as string[],
-                correct_options: JSON.parse(row.correct_options as string) as number[],
-                sort_order: row.sort_order as number,
-              })),
-          }))}
-          users={users.rows.map(u => ({
-            id: u.id as number,
-            name: u.name as string,
-            email: u.email as string,
-            team_id: u.team_id as number,
-            team_name: u.team_name as string,
-            is_admin: (u.is_admin as number) === 1,
-            team_role: (u.team_role as 'member' | 'captain' | 'vice-captain') || 'member',
-            quiz_count: u.quiz_count as number,
-            total_score: u.total_score as number,
-          }))}
-          teams={teams.rows.map(t => ({
-            id: t.id as number,
-            name: t.name as string,
-            color: t.color as string,
-            total_score: t.total_score as number,
-          }))}
-        />
+    <main className="page">
+      <PageHeader title="Admin" subtitle="Quizzes, members and teams" user={session} />
+      <section className="mx-auto max-w-6xl px-4 py-8">
+        <AdminClient initialTab={tab} quizzes={adminQuizzes} users={adminUsers} teams={adminTeams} myId={session.id} />
       </section>
     </main>
   );

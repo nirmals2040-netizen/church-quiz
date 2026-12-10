@@ -15,7 +15,12 @@ export interface JourneyQuiz {
   passageRef: string;
   isUnlocked: boolean;
   isSubmitted: boolean;
+  /** Present only when the admin has revealed marks for this quiz. */
   score?: number;
+  marksUnlocked: boolean;
+  hasCrossword: boolean;
+  crosswordDone: boolean;
+  learningDone: boolean;
 }
 
 type Status = 'done' | 'open' | 'sealed';
@@ -313,7 +318,7 @@ export function JourneyMap({ quizzes, userId }: { quizzes: JourneyQuiz[]; userId
                       </text>
                       <text y="37" textAnchor="middle" fontSize="12.5" fontFamily="Georgia, serif" fill={isNight ? '#e0b971' : '#8b5a1c'}>
                         {quiz.passageRef}
-                        {status === 'done' && quiz.score !== undefined ? ` · ${quiz.score} pts` : ''}
+                        {status === 'done' && quiz.score !== undefined ? ` · ${quiz.score} marks` : ''}
                       </text>
                     </g>
                   </g>
@@ -356,7 +361,7 @@ export function JourneyMap({ quizzes, userId }: { quizzes: JourneyQuiz[]; userId
                     <p className="mt-1 font-display font-bold text-stone-800 dark:text-parchment">{shortTitle(quiz.title)}</p>
                     <p className="text-sm text-stone-600 dark:text-stone-300">
                       {quiz.passageRef}
-                      {status === 'done' && quiz.score !== undefined ? ` · ${quiz.score} pts` : ''}
+                      {status === 'done' && quiz.score !== undefined ? ` · ${quiz.score} marks` : ''}
                     </p>
                   </button>
                 </li>
@@ -409,60 +414,105 @@ export function JourneyMap({ quizzes, userId }: { quizzes: JourneyQuiz[]; userId
   );
 }
 
+function StepLink({ href, done, locked, label, hint, tone }: { href: string; done: boolean; locked: boolean; label: string; hint: string; tone: 'fire' | 'sea' }) {
+  if (locked) {
+    return (
+      <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-left opacity-70">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-sm">🔒</span>
+        <span>
+          <span className="block font-bold text-parchment/80">{label}</span>
+          <span className="block text-xs text-parchment/50">{hint}</span>
+        </span>
+      </div>
+    );
+  }
+  return (
+    <Link
+      href={href}
+      className={`group flex items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.98] ${
+        tone === 'fire' ? 'border-burning-orange/60 bg-burning-orange/10 hover:bg-burning-orange/20' : 'border-sea-light/60 bg-sea-blue/10 hover:bg-sea-blue/20'
+      }`}
+    >
+      <span className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold ${done ? 'bg-green-500 text-white' : tone === 'fire' ? 'bg-burning-orange text-white' : 'bg-sea-light text-white'}`}>
+        {done ? '✓' : '→'}
+      </span>
+      <span className="flex-1">
+        <span className="block font-bold text-parchment">{label}</span>
+        <span className="block text-xs text-parchment/60">{hint}</span>
+      </span>
+      <span className="text-parchment/50 transition-transform duration-300 group-hover:translate-x-1">›</span>
+    </Link>
+  );
+}
+
 function CheckpointBody({ quiz, placeName }: { quiz: JourneyQuiz; placeName: string }) {
   const status = statusOf(quiz);
 
   if (status === 'sealed') return <SealedTablets placeName={placeName} />;
 
-  const extras = (
-    <div className="mt-5 grid grid-cols-2 gap-2">
-      <Link
-        href={`/quiz/${quiz.id}/learnings`}
-        className="rounded-lg border-2 border-burning-orange bg-burning-orange/10 px-3 py-2.5 text-center text-sm font-bold text-burning-orange transition hover:bg-burning-orange/20"
-      >
-        Share a learning
-      </Link>
-      <Link
-        href={`/quiz/${quiz.id}/crossword`}
-        className="rounded-lg border-2 border-sea-light bg-sea-blue/10 px-3 py-2.5 text-center text-sm font-bold text-sea-light transition hover:bg-sea-blue/20"
-      >
-        Crossword
-      </Link>
-    </div>
-  );
-
-  if (status === 'done') {
+  if (status === 'open') {
     return (
-      <div className="flex flex-col items-center text-center">
-        <motion.div
-          initial={{ scale: 0.6, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: 'spring', stiffness: 160, damping: 12 }}
-          className="relative flex h-32 w-32 items-center justify-center rounded-full bg-gradient-to-b from-yellow-200 via-gold to-gold-dark shadow-[0_0_50px_rgba(242,193,78,0.55)]"
-        >
-          <div>
-            <p className="font-display text-4xl font-bold text-stone-900">{quiz.score ?? 0}</p>
-            <p className="text-xs font-bold uppercase tracking-widest text-stone-800/80">points</p>
-          </div>
-        </motion.div>
-        <p className="mt-4 font-serif text-parchment/80">
-          Your people have camped at {placeName}. This part of the journey is complete.
+      <div>
+        <StrikeTheRock quizId={quiz.id} />
+        <p className="mt-4 text-center text-xs text-parchment/50">
+          The crossword and your learning open after you submit the quiz.
         </p>
-        <p className="mt-2 font-serif text-sm italic text-parchment/50">
-          &ldquo;The LORD is my strength and my song.&rdquo; &mdash; Exodus 15:2
-        </p>
-        <Link href={`/quiz/${quiz.id}`} className="btn-primary mt-5 w-full text-center">
-          <span className="relative z-10">Review the quiz</span>
-        </Link>
-        <div className="w-full">{extras}</div>
       </div>
     );
   }
 
+  // Quiz done: next the crossword, then the learning shared with the team.
+  const learningOpen = !quiz.hasCrossword || quiz.crosswordDone;
   return (
-    <div>
-      <StrikeTheRock quizId={quiz.id} />
-      {extras}
+    <div className="flex flex-col items-center text-center">
+      <motion.div
+        initial={{ scale: 0.6, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 160, damping: 12 }}
+        className="relative flex h-28 w-28 items-center justify-center rounded-full bg-gradient-to-b from-yellow-200 via-gold to-gold-dark shadow-[0_0_50px_rgba(242,193,78,0.55)]"
+      >
+        {quiz.score !== undefined ? (
+          <div>
+            <p className="font-display text-4xl font-bold text-stone-900">{quiz.score}</p>
+            <p className="text-xs font-bold uppercase tracking-widest text-stone-800/80">marks</p>
+          </div>
+        ) : (
+          <div className="px-3">
+            <p className="text-3xl">📜</p>
+            <p className="text-[10px] font-bold uppercase leading-tight tracking-widest text-stone-800/80">marks sealed</p>
+          </div>
+        )}
+      </motion.div>
+      <p className="mt-4 font-serif text-parchment/80">
+        Your people have camped at {placeName}.{' '}
+        {quiz.score === undefined && 'Your marks will be revealed when the admin unseals them.'}
+      </p>
+      <p className="mt-2 font-serif text-sm italic text-parchment/50">
+        &ldquo;The LORD is my strength and my song.&rdquo; &mdash; Exodus 15:2
+      </p>
+      <div className="mt-5 grid w-full gap-2">
+        {quiz.hasCrossword && (
+          <StepLink
+            href={`/quiz/${quiz.id}/crossword`}
+            done={quiz.crosswordDone}
+            locked={false}
+            label="Crossword"
+            hint={quiz.crosswordDone ? 'Submitted' : 'Next step: solve the crossword'}
+            tone="sea"
+          />
+        )}
+        <StepLink
+          href={`/quiz/${quiz.id}/learnings`}
+          done={quiz.learningDone}
+          locked={!learningOpen}
+          label="Share your learning"
+          hint={!learningOpen ? 'Opens after you submit the crossword' : quiz.learningDone ? 'Shared with your team' : 'Write what God taught you, for your team'}
+          tone="fire"
+        />
+        <Link href={`/quiz/${quiz.id}`} className="mt-1 text-sm text-parchment/60 underline-offset-4 transition hover:text-parchment hover:underline">
+          Look back at your answers
+        </Link>
+      </div>
     </div>
   );
 }

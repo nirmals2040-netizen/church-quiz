@@ -38,7 +38,7 @@ A comprehensive quiz platform for your church to study Exodus chapters 1-20. Bui
    - Register a new user
    - Run the admin setup script:
      ```bash
-     node scripts/make-admin.js your-email@example.com
+     node scripts/make-admin.js your-username
      ```
 
 ## Deploy to Vercel
@@ -78,6 +78,8 @@ A comprehensive quiz platform for your church to study Exodus chapters 1-20. Bui
      - `TURSO_DATABASE_URL` - Your Turso database URL
      - `TURSO_AUTH_TOKEN` - Your Turso auth token
      - `JWT_SECRET` - A random secret string (use `openssl rand -base64 32`)
+     - `NTFY_TOPIC` - (optional) a long, private ntfy.sh topic name. Subscribe to it in the ntfy phone app to get a notification for each new registration.
+     - `ADMIN_SECRET` - (optional) enables `/api/make-admin?username=...&secret=...`. Leave unset to keep that route off.
 
 4. **Initialize the database:**
    After deployment, visit your site once to initialize the database (it auto-creates tables on first run).
@@ -113,7 +115,7 @@ Access the admin panel at `/admin` (requires admin user):
 
 **To make a user admin:**
 ```bash
-node scripts/make-admin.js user-email@example.com
+node scripts/make-admin.js username
 ```
 
 ## Customization
@@ -176,10 +178,10 @@ The app uses passage summaries by default. To add full text:
 
 **Users can't register:**
 - Check that teams exist in the database
-- Verify email uniqueness
+- Verify username uniqueness
 
 **Admin can't access panel:**
-- Run `node scripts/make-admin.js email@example.com`
+- Run `node scripts/make-admin.js username`
 - Check that `is_admin = 1` in the users table
 
 ## Support

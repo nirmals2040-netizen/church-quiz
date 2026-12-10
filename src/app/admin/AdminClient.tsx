@@ -1,358 +1,516 @@
 'use client';
 
-import { adminToggleQuiz, adminToggleAnswers, adminResetUser, adminDeleteUser, adminAddQuestion, adminDeleteQuestion, adminSetTeamRole } from '@/lib/actions';
-import { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
+import { useMemo, useState, useTransition } from 'react';
+import {
+  adminAddQuestion,
+  adminApproveUser,
+  adminDeleteCrossword,
+  adminDeleteQuestion,
+  adminDeleteTeam,
+  adminDeleteUser,
+  adminRejectUser,
+  adminResetUser,
+  adminSaveCrossword,
+  adminSetQuizFlag,
+  adminSetTeamRole,
+  adminUpdateQuestion,
+} from '@/lib/actions';
+import { buildCrossword, entriesFromPuzzle, PuzzleData, WordEntry } from '@/lib/crossword';
+import type { TeamStanding } from '@/lib/standings';
 
-interface AdminQuestion {
+export interface AdminQuestion {
   id: number;
-  question_text: string;
+  text: string;
   options: string[];
-  correct_options: number[];
-  sort_order: number;
+  correct: number[];
 }
 
-interface Quiz {
+export interface AdminQuiz {
   id: number;
   title: string;
-  passage_ref: string;
-  passage_text: string;
-  is_unlocked: boolean;
-  answers_unlocked: boolean;
-  sort_order: number;
+  passageRef: string;
+  open: boolean;
+  answers: boolean;
+  marks: boolean;
+  crossword: PuzzleData | null;
   questions: AdminQuestion[];
 }
 
-interface User {
+export interface AdminUser {
   id: number;
   name: string;
-  email: string;
-  team_id: number;
-  team_name: string;
-  is_admin: boolean;
-  team_role: 'member' | 'captain' | 'vice-captain';
-  quiz_count: number;
-  total_score: number;
+  username: string;
+  teamId: number;
+  teamName: string;
+  isAdmin: boolean;
+  role: 'member' | 'captain' | 'vice-captain';
+  approved: boolean;
+  createdAt: string;
+  quizCount: number;
+  totalScore: number;
 }
 
-interface Team {
-  id: number;
-  name: string;
-  color: string;
-  total_score: number;
-}
+export type AdminTeam = TeamStanding & { accounts: number };
 
-interface Props {
-  quizzes: Quiz[];
-  users: User[];
-  teams: Team[];
-}
+type Tab = 'quizzes' | 'users' | 'teams';
 
-export function AdminClient({ quizzes, users, teams }: Props) {
-  const [activeTab, setActiveTab] = useState<'quizzes' | 'users' | 'teams'>('quizzes');
-  const [newQuestionQuizId, setNewQuestionQuizId] = useState<number | null>(null);
-  const [newQuestionText, setNewQuestionText] = useState('');
-  const [newOptions, setNewOptions] = useState(['', '', '', '']);
-  const [newCorrectOptions, setNewCorrectOptions] = useState<number[]>([]);
+/** Runs a server action, refreshes the page data, and reports any error. */
+function useAction() {
   const router = useRouter();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState('');
+  const run = (fn: () => Promise<{ error?: string }>, after?: () => void) =>
+    start(async () => {
+      setError('');
+      const res = await fn();
+      if (res?.error) setError(res.error);
+      else {
+        after?.();
+        router.refresh();
+      }
+    });
+  return { run, pending, error, setError };
+}
 
-  const handleToggleQuiz = async (quizId: number, unlocked: boolean) => {
-    await adminToggleQuiz(quizId, unlocked);
-    router.refresh();
-  };
+function Switch({ on, onChange, label, hint, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; hint: string; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      disabled={disabled}
+      onClick={() => onChange(!on)}
+      className="surface-inset group flex w-full items-center gap-3 px-3 py-2.5 text-left transition hover:-translate-y-0.5 hover:shadow-md disabled:opacity-60"
+    >
+      <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-300 ${on ? 'bg-green-500' : 'bg-stone-300 dark:bg-stone-600'}`}>
+        <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all duration-300 ${on ? 'left-6' : 'left-1'}`} />
+      </span>
+      <span className="min-w-0">
+        <span className="ink block text-sm font-bold">{label}</span>
+        <span className="ink-soft block text-xs">{hint}</span>
+      </span>
+    </button>
+  );
+}
 
-  const handleToggleAnswers = async (quizId: number, unlocked: boolean) => {
-    await adminToggleAnswers(quizId, unlocked);
-    router.refresh();
-  };
+function ErrorNote({ error }: { error: string }) {
+  if (!error) return null;
+  return <p className="mt-3 rounded-xl border border-red-400 bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</p>;
+}
 
-  const handleResetUser = async (userId: number, userName: string) => {
-    if (!confirm(`Are you sure you want to reset ${userName}? This will delete all their quiz submissions and learnings.`)) {
-      return;
-    }
-    await adminResetUser(userId);
-    router.refresh();
-  };
+// ───────────── Questions ─────────────
 
-  const handleAddQuestion = async (quizId: number) => {
-    if (!newQuestionText.trim()) return;
-    const validOptions = newOptions.filter(o => o.trim());
-    if (validOptions.length < 2) {
-      alert('Please provide at least 2 options');
-      return;
-    }
-    if (newCorrectOptions.length === 0) {
-      alert('Please select at least one correct answer');
-      return;
-    }
+function QuestionForm({ initial, onSave, onCancel, saving }: { initial?: AdminQuestion; onSave: (q: Omit<AdminQuestion, 'id'>) => void; onCancel: () => void; saving: boolean }) {
+  const [text, setText] = useState(initial?.text || '');
+  const [options, setOptions] = useState<string[]>(initial?.options || ['', '', '', '']);
+  const [correct, setCorrect] = useState<number[]>(initial?.correct || []);
 
-    await adminAddQuestion(quizId, newQuestionText, validOptions, newCorrectOptions);
-    setNewQuestionQuizId(null);
-    setNewQuestionText('');
-    setNewOptions(['', '', '', '']);
-    setNewCorrectOptions([]);
-    router.refresh();
-  };
-
-  const handleDeleteQuestion = async (questionId: number) => {
-    if (!confirm('Are you sure you want to delete this question?')) return;
-    await adminDeleteQuestion(questionId);
-    router.refresh();
-  };
-
-  const handleDeleteUser = async (userId: number, userName: string) => {
-    if (!confirm(`Permanently delete ${userName}? This will remove their account, quiz submissions, learnings, and progress.`)) {
-      return;
-    }
-    await adminDeleteUser(userId);
-    router.refresh();
-  };
-
-  const handleSetTeamRole = async (userId: number, role: 'member' | 'captain' | 'vice-captain') => {
-    await adminSetTeamRole(userId, role);
-    router.refresh();
-  };
-
-  const toggleCorrectOption = (index: number) => {
-    setNewCorrectOptions(prev => 
-      prev.includes(index) ? prev.filter(i => i !== index) : [...prev, index]
-    );
+  const removeOption = (i: number) => {
+    setOptions(options.filter((_, j) => j !== i));
+    setCorrect(correct.filter(c => c !== i).map(c => (c > i ? c - 1 : c)));
   };
 
   return (
-    <div className="space-y-8">
-      {/* Tabs */}
-      <div className="flex gap-2 border-b border-stone-300">
-        {(['quizzes', 'users', 'teams'] as const).map(tab => (
+    <div className="surface-inset mt-3 p-4">
+      <label className="label">Question</label>
+      <textarea value={text} onChange={e => setText(e.target.value)} rows={2} className="input" placeholder="Who held up Moses’ hands during the battle?" />
+      <p className="label mt-3">Options <span className="font-normal">(tick every correct one; more than one is allowed)</span></p>
+      <div className="space-y-2">
+        {options.map((opt, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCorrect(c => (c.includes(i) ? c.filter(x => x !== i) : [...c, i]))}
+              aria-label={`Mark option ${String.fromCharCode(65 + i)} correct`}
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-2 font-bold transition ${
+                correct.includes(i) ? 'border-green-500 bg-green-500 text-white' : 'border-stone-300 text-stone-500 hover:border-green-500 dark:border-stone-600'
+              }`}
+            >
+              {correct.includes(i) ? '✓' : String.fromCharCode(65 + i)}
+            </button>
+            <input
+              value={opt}
+              onChange={e => setOptions(options.map((o, j) => (j === i ? e.target.value : o)))}
+              className="input"
+              placeholder={`Option ${String.fromCharCode(65 + i)}`}
+            />
+            {options.length > 2 && (
+              <button type="button" onClick={() => removeOption(i)} className="btn-ghost btn-sm !px-2.5" aria-label="Remove option">
+                ×
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {options.length < 6 && (
+          <button type="button" onClick={() => setOptions([...options, ''])} className="btn-ghost btn-sm">
+            + Option
+          </button>
+        )}
+        <span className="flex-1" />
+        <button type="button" onClick={onCancel} className="btn-ghost btn-sm">Cancel</button>
+        <button type="button" disabled={saving} onClick={() => onSave({ text, options, correct })} className="btn-fire btn-sm">
+          {saving ? 'Saving…' : 'Save question'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ───────────── Crossword ─────────────
+
+function MiniGrid({ puzzle }: { puzzle: PuzzleData }) {
+  const numbers = new Map([...puzzle.across, ...puzzle.down].map(c => [`${c.row}-${c.col}`, c.number]));
+  return (
+    <div className="inline-block rounded border-2 border-stone-800 bg-stone-800 dark:border-black dark:bg-black">
+      {puzzle.grid.map((row, r) => (
+        <div key={r} className="flex">
+          {row.map((cell, c) => (
+            <div key={c} className={`relative flex h-6 w-6 items-center justify-center text-[11px] font-bold ${cell ? 'border border-stone-400 bg-white text-stone-800' : ''}`}>
+              {numbers.get(`${r}-${c}`) && <span className="absolute left-0 top-0 text-[6px] leading-none text-stone-500">{numbers.get(`${r}-${c}`)}</span>}
+              {cell}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function CrosswordEditor({ quiz }: { quiz: AdminQuiz }) {
+  const { run, pending, error } = useAction();
+  const [entries, setEntries] = useState<WordEntry[]>(quiz.crossword ? entriesFromPuzzle(quiz.crossword) : [{ answer: '', clue: '' }, { answer: '', clue: '' }, { answer: '', clue: '' }]);
+  const [savedNote, setSavedNote] = useState('');
+  const preview = useMemo(() => buildCrossword(entries), [entries]);
+  const update = (i: number, field: keyof WordEntry, value: string) => {
+    setSavedNote('');
+    setEntries(entries.map((e, j) => (j === i ? { ...e, [field]: value } : e)));
+  };
+
+  return (
+    <div className="mt-2 grid gap-4 lg:grid-cols-[1fr_auto]">
+      <div>
+        <p className="ink-soft mb-2 text-xs">Type each answer and its clue. The grid is laid out for you; words that can&apos;t cross another word are left out.</p>
+        <div className="space-y-2">
+          {entries.map((e, i) => (
+            <div key={i} className="flex gap-2">
+              <input value={e.answer} onChange={ev => update(i, 'answer', ev.target.value.toUpperCase())} className="input w-36 shrink-0 font-mono uppercase" placeholder="ANSWER" />
+              <input value={e.clue} onChange={ev => update(i, 'clue', ev.target.value)} className="input" placeholder="Clue" />
+              <button type="button" onClick={() => setEntries(entries.filter((_, j) => j !== i))} className="btn-ghost btn-sm !px-2.5" aria-label="Remove word">×</button>
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" onClick={() => setEntries([...entries, { answer: '', clue: '' }])} className="btn-ghost btn-sm">+ Word</button>
+          <span className="flex-1" />
+          {quiz.crossword && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => confirm('Remove this crossword? Members’ crossword answers stay saved.') && run(() => adminDeleteCrossword(quiz.id))}
+              className="btn-danger btn-sm"
+            >
+              Remove crossword
+            </button>
+          )}
           <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`px-6 py-3 font-bold capitalize transition-all ${
-              activeTab === tab
-                ? 'border-b-4 border-burning-orange text-burning-orange'
-                : 'text-stone-500 hover:text-stone-700'
-            }`}
+            type="button"
+            disabled={pending || !preview.puzzle}
+            onClick={() => run(() => adminSaveCrossword(quiz.id, entries), () => setSavedNote('Crossword saved.'))}
+            className="btn-sea btn-sm"
           >
-            {tab === 'quizzes' ? '📝 Quizzes' : tab === 'users' ? '👥 Users' : '🏠 Teams'}
+            {pending ? 'Saving…' : quiz.crossword ? 'Save changes' : 'Save crossword'}
+          </button>
+        </div>
+        {savedNote && <p className="mt-2 text-sm font-bold text-green-700 dark:text-green-400">{savedNote}</p>}
+        <ErrorNote error={error} />
+      </div>
+      <div className="flex flex-col items-center">
+        <p className="ink-soft mb-2 text-xs uppercase tracking-widest">Preview</p>
+        {preview.puzzle ? <MiniGrid puzzle={preview.puzzle} /> : <p className="ink-soft text-sm italic">Add words to see the grid</p>}
+        {preview.unplaced.length > 0 && (
+          <p className="mt-2 max-w-[220px] text-center text-xs text-amber-700 dark:text-amber-300">
+            Doesn&apos;t fit: {preview.unplaced.join(', ')}. Try words that share letters.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ───────────── Quizzes tab ─────────────
+
+function QuizCard({ quiz }: { quiz: AdminQuiz }) {
+  const { run, pending, error } = useAction();
+  const [open, setOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<number | null>(null);
+  const [section, setSection] = useState<'questions' | 'crossword'>('questions');
+
+  return (
+    <div className="surface">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="ink font-display text-xl font-bold">{quiz.title}</h3>
+          <p className="ink-soft text-sm">
+            {quiz.passageRef} · {quiz.questions.length} question{quiz.questions.length === 1 ? '' : 's'} · {quiz.crossword ? 'crossword ready' : 'no crossword'}
+          </p>
+        </div>
+        <button type="button" onClick={() => setOpen(o => !o)} className="btn-ghost btn-sm">
+          {open ? 'Close' : 'Edit questions & crossword'}
+        </button>
+      </div>
+
+      <div className="mt-4 grid gap-2 md:grid-cols-3">
+        <Switch on={quiz.open} disabled={pending} onChange={v => run(() => adminSetQuizFlag(quiz.id, 'open', v))} label={quiz.open ? 'Quiz open' : 'Quiz sealed'} hint="Members can take the quiz. Off shows the stone tablets." />
+        <Switch on={quiz.answers} disabled={pending} onChange={v => run(() => adminSetQuizFlag(quiz.id, 'answers', v))} label={quiz.answers ? 'Answer key shown' : 'Answer key hidden'} hint="After submitting, members see which options were correct." />
+        <Switch on={quiz.marks} disabled={pending} onChange={v => run(() => adminSetQuizFlag(quiz.id, 'marks', v))} label={quiz.marks ? 'Marks shown' : 'Marks hidden'} hint="Members see their own marks, and captains see team stats." />
+      </div>
+      <ErrorNote error={error} />
+
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+            <div className="mt-5 flex gap-2 border-b border-desert/30 dark:border-[#2d3768]">
+              {(['questions', 'crossword'] as const).map(s => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setSection(s)}
+                  className={`-mb-px border-b-4 px-4 py-2 text-sm font-bold capitalize transition ${section === s ? 'border-burning-orange text-burning-orange' : 'ink-soft border-transparent hover:text-stone-700 dark:hover:text-parchment'}`}
+                >
+                  {s === 'questions' ? `Questions (${quiz.questions.length})` : 'Crossword'}
+                </button>
+              ))}
+            </div>
+
+            {section === 'questions' ? (
+              <div className="mt-3 space-y-2">
+                {quiz.questions.map((q, i) =>
+                  editing === q.id ? (
+                    <QuestionForm
+                      key={q.id}
+                      initial={q}
+                      saving={pending}
+                      onCancel={() => setEditing(null)}
+                      onSave={v => run(() => adminUpdateQuestion(q.id, v.text, v.options, v.correct), () => setEditing(null))}
+                    />
+                  ) : (
+                    <div key={q.id} className="surface-inset flex flex-col gap-2 p-3 sm:flex-row sm:items-start">
+                      <div className="min-w-0 flex-1">
+                        <p className="ink font-bold">{i + 1}. {q.text}</p>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {q.options.map((o, oi) => (
+                            <span key={oi} className={q.correct.includes(oi) ? 'chip-green' : 'chip-stone'}>
+                              {String.fromCharCode(65 + oi)}. {o}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 gap-2 self-end sm:self-auto">
+                        <button type="button" onClick={() => setEditing(q.id)} className="btn-ghost btn-sm">Edit</button>
+                        <button type="button" disabled={pending} onClick={() => confirm('Delete this question?') && run(() => adminDeleteQuestion(q.id))} className="btn-danger btn-sm">
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  )
+                )}
+                {adding ? (
+                  <QuestionForm saving={pending} onCancel={() => setAdding(false)} onSave={v => run(() => adminAddQuestion(quiz.id, v.text, v.options, v.correct), () => setAdding(false))} />
+                ) : (
+                  <button type="button" onClick={() => setAdding(true)} className="btn-fire btn-sm mt-2">+ Add question</button>
+                )}
+              </div>
+            ) : (
+              <CrosswordEditor quiz={quiz} />
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+// ───────────── Users tab ─────────────
+
+function UsersTab({ users, myId }: { users: AdminUser[]; myId: number }) {
+  const { run, pending, error } = useAction();
+  const [query, setQuery] = useState('');
+  const waiting = users.filter(u => !u.approved);
+  const q = query.trim().toLowerCase();
+  const members = users.filter(u => u.approved && (!q || u.name.toLowerCase().includes(q) || u.username.includes(q) || u.teamName.toLowerCase().includes(q)));
+
+  return (
+    <div className="space-y-6">
+      <ErrorNote error={error} />
+      <div className="surface">
+        <h3 className="ink font-display text-xl font-bold">
+          Waiting for approval {waiting.length > 0 && <span className="chip-red ml-1 align-middle">{waiting.length}</span>}
+        </h3>
+        {waiting.length === 0 ? (
+          <p className="ink-soft mt-2 text-sm">No one is waiting. New registrations appear here (and on your phone, if ntfy is set up).</p>
+        ) : (
+          <ul className="mt-3 space-y-2">
+            {waiting.map(u => (
+              <li key={u.id} className="surface-inset flex flex-wrap items-center gap-3 p-3">
+                <div className="min-w-0 flex-1">
+                  <p className="ink font-bold">{u.name} <span className="ink-soft font-normal">@{u.username}</span></p>
+                  <p className="ink-soft text-xs">wants to join {u.teamName} · {new Date(u.createdAt.replace(' ', 'T') + 'Z').toLocaleString()}</p>
+                </div>
+                <button type="button" disabled={pending} onClick={() => confirm(`Reject ${u.name}? Their registration will be removed.`) && run(() => adminRejectUser(u.id))} className="btn-danger btn-sm">Reject</button>
+                <button type="button" disabled={pending} onClick={() => run(() => adminApproveUser(u.id))} className="btn btn-sm bg-green-600 text-white hover:bg-green-700 focus-visible:ring-green-400/40">Approve</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="surface !p-0">
+        <div className="flex flex-wrap items-center gap-3 p-4">
+          <h3 className="ink flex-1 font-display text-xl font-bold">Members ({users.filter(u => u.approved).length})</h3>
+          <input value={query} onChange={e => setQuery(e.target.value)} className="input max-w-xs" placeholder="Search name, username or team" />
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] text-sm">
+            <thead>
+              <tr className="border-y border-desert/30 dark:border-[#2d3768]">
+                {['Member', 'Team', 'Role', 'Quizzes', 'Total', ''].map(h => (
+                  <th key={h} className="ink-muted px-4 py-2.5 text-left">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {members.map(u => (
+                <tr key={u.id} className="border-b border-desert/20 transition-colors hover:bg-white/40 dark:border-[#2d3768]/60 dark:hover:bg-white/5">
+                  <td className="px-4 py-2.5">
+                    <p className="ink font-bold">{u.name} {u.isAdmin && <span className="chip-amber ml-1">admin</span>}</p>
+                    <p className="ink-soft text-xs">@{u.username}</p>
+                  </td>
+                  <td className="ink-muted px-4 py-2.5">{u.teamName}</td>
+                  <td className="px-4 py-2.5">
+                    <select
+                      value={u.role}
+                      disabled={pending}
+                      onChange={e => run(() => adminSetTeamRole(u.id, e.target.value as AdminUser['role']))}
+                      className="input !w-auto !py-1.5 text-sm"
+                    >
+                      <option value="member">Member</option>
+                      <option value="vice-captain">Vice-captain</option>
+                      <option value="captain">Captain</option>
+                    </select>
+                  </td>
+                  <td className="ink-muted px-4 py-2.5">{u.quizCount}</td>
+                  <td className="ink px-4 py-2.5 font-bold">{u.totalScore}</td>
+                  <td className="px-4 py-2.5">
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => confirm(`Reset ${u.name}? Their quizzes, crosswords and learnings are removed so they start again from the beginning.`) && run(() => adminResetUser(u.id))}
+                        className="btn-ghost btn-sm"
+                      >
+                        Reset
+                      </button>
+                      {u.id !== myId && (
+                        <button
+                          type="button"
+                          disabled={pending}
+                          onClick={() => confirm(`Delete ${u.name}'s account for good? This cannot be undone.`) && run(() => adminDeleteUser(u.id))}
+                          className="btn-danger btn-sm"
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {members.length === 0 && <p className="ink-soft py-8 text-center">No members match.</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ───────────── Teams tab ─────────────
+
+function TeamsTab({ teams }: { teams: AdminTeam[] }) {
+  const { run, pending, error } = useAction();
+  return (
+    <div>
+      <ErrorNote error={error} />
+      <div className="grid gap-4 md:grid-cols-2">
+        {teams.map(t => (
+          <div key={t.id} className="surface flex items-center gap-4">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full font-display text-xl font-bold text-white shadow" style={{ background: t.color }}>
+              {t.name.replace(/^Team\s+/i, '').charAt(0)}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="ink font-bold">{t.name}</p>
+              <p className="ink-soft text-sm">Rank #{t.rank} · {t.members} active member{t.members === 1 ? '' : 's'}</p>
+            </div>
+            <div className="text-right">
+              <p className="font-display text-2xl font-bold text-gold-dark dark:text-gold">{Number.isInteger(t.score) ? t.score : t.score.toFixed(1)}</p>
+              <p className="ink-soft text-xs">average</p>
+            </div>
+            {t.accounts === 0 && (
+              <button type="button" disabled={pending} onClick={() => confirm(`Delete ${t.name}? It has no members.`) && run(() => adminDeleteTeam(t.id))} className="btn-danger btn-sm">
+                Delete
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      <p className="ink-soft mt-4 text-xs">A team can be deleted once it has no members. Admin accounts are not counted in team averages.</p>
+    </div>
+  );
+}
+
+// ───────────── Shell ─────────────
+
+export function AdminClient({ initialTab, quizzes, users, teams, myId }: { initialTab: Tab; quizzes: AdminQuiz[]; users: AdminUser[]; teams: AdminTeam[]; myId: number }) {
+  const [tab, setTab] = useState<Tab>(initialTab);
+  const waiting = users.filter(u => !u.approved).length;
+
+  const choose = (t: Tab) => {
+    setTab(t);
+    window.history.replaceState(null, '', `/admin?tab=${t}`);
+  };
+
+  return (
+    <div>
+      <div className="mb-6 inline-flex rounded-full border border-desert/40 bg-white/50 p-1 shadow-inner dark:border-[#2d3768] dark:bg-white/5">
+        {(['quizzes', 'users', 'teams'] as const).map(t => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => choose(t)}
+            className={`relative rounded-full px-5 py-2 text-sm font-bold capitalize transition-colors duration-300 ${tab === t ? 'text-white' : 'ink-muted hover:text-stone-900 dark:hover:text-white'}`}
+          >
+            {tab === t && <motion.span layoutId="admin-tab" className="absolute inset-0 rounded-full bg-gradient-to-r from-burning-orange to-burning-red shadow" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />}
+            <span className="relative">
+              {t}
+              {t === 'users' && waiting > 0 && <span className="ml-1.5 rounded-full bg-red-600 px-1.5 text-[11px] text-white">{waiting}</span>}
+            </span>
           </button>
         ))}
       </div>
 
-      {/* Quizzes Tab */}
-      {activeTab === 'quizzes' && (
-        <div className="space-y-6">
-          {quizzes.map(quiz => (
-            <div key={quiz.id} className="card-parchment">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h3 className="text-xl font-bold text-stone-800">{quiz.title}</h3>
-                  <p className="text-stone-600">📖 {quiz.passage_ref}</p>
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => handleToggleQuiz(quiz.id, !quiz.is_unlocked)}
-                    className={`px-4 py-2 rounded-lg font-bold transition-all ${
-                      quiz.is_unlocked
-                        ? 'bg-green-100 text-green-700 border border-green-500 hover:bg-green-200'
-                        : 'bg-red-100 text-red-700 border border-red-500 hover:bg-red-200'
-                    }`}
-                  >
-                    {quiz.is_unlocked ? '🔓 Unlocked' : '🔒 Locked'}
-                  </button>
-                  <button
-                    onClick={() => handleToggleAnswers(quiz.id, !quiz.answers_unlocked)}
-                    className={`px-4 py-2 rounded-lg font-bold transition-all ${
-                      quiz.answers_unlocked
-                        ? 'bg-green-100 text-green-700 border border-green-500 hover:bg-green-200'
-                        : 'bg-red-100 text-red-700 border border-red-500 hover:bg-red-200'
-                    }`}
-                  >
-                    {quiz.answers_unlocked ? '🔓 Answers Unlocked' : '🔒 Answers Locked'}
-                  </button>
-                </div>
-              </div>
-
-              <div className="bg-white/50 rounded-lg p-4 mb-4">
-                <p className="text-stone-700">{quiz.passage_text}</p>
-              </div>
-
-              {/* Add Question Form */}
-              {newQuestionQuizId === quiz.id ? (
-                <div className="border-2 border-burning-orange/30 rounded-lg p-4 bg-burning-orange/5">
-                  <h4 className="font-bold text-stone-800 mb-3">Add New Question</h4>
-                  <input
-                    type="text"
-                    value={newQuestionText}
-                    onChange={e => setNewQuestionText(e.target.value)}
-                    placeholder="Question text..."
-                    className="w-full bg-white border border-stone-300 rounded-lg px-4 py-2 mb-3"
-                  />
-                  <div className="space-y-2 mb-3">
-                    {newOptions.map((opt, i) => (
-                      <div key={i} className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={newCorrectOptions.includes(i)}
-                          onChange={() => toggleCorrectOption(i)}
-                          className="w-5 h-5 accent-green-600"
-                        />
-                        <input
-                          type="text"
-                          value={opt}
-                          onChange={e => {
-                            const newOpts = [...newOptions];
-                            newOpts[i] = e.target.value;
-                            setNewOptions(newOpts);
-                          }}
-                          placeholder={`Option ${String.fromCharCode(65 + i)}`}
-                          className="flex-1 bg-white border border-stone-300 rounded-lg px-3 py-1"
-                        />
-                      </div>
-                    ))}
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => handleAddQuestion(quiz.id)}
-                      className="btn-primary text-sm !px-4 !py-2"
-                    >
-                      Save Question
-                    </button>
-                    <button
-                      onClick={() => setNewQuestionQuizId(null)}
-                      className="bg-stone-200 text-stone-700 px-4 py-2 rounded-lg font-bold text-sm"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <button
-                  onClick={() => setNewQuestionQuizId(quiz.id)}
-                  className="text-burning-orange font-bold hover:underline"
-                >
-                  + Add Question
-                </button>
-              )}
-
-              {/* Existing Questions */}
-              {quiz.questions.length > 0 && (
-                <div className="space-y-2 mb-4">
-                  <h4 className="font-bold text-stone-700">Questions ({quiz.questions.length})</h4>
-                  {quiz.questions.map((question, index) => (
-                    <div key={question.id} className="flex flex-col sm:flex-row sm:items-start gap-3 bg-white/60 border border-stone-200 rounded-lg p-3">
-                      <div className="flex-1 min-w-0">
-                        <p className="font-bold text-stone-800 break-words">
-                          {index + 1}. {question.question_text}
-                        </p>
-                        <p className="text-xs text-stone-500 mt-1 break-words">
-                          {question.options.map((option, optionIndex) =>
-                            `${String.fromCharCode(65 + optionIndex)}: ${option}${question.correct_options.includes(optionIndex) ? ' ✓' : ''}`
-                          ).join(' • ')}
-                        </p>
-                      </div>
-                      <button
-                        onClick={() => handleDeleteQuestion(question.id)}
-                        className="self-end sm:self-auto bg-red-100 text-red-700 border border-red-300 px-3 py-2 rounded-lg text-sm font-bold hover:bg-red-200 transition"
-                      >
-                        🗑 Delete
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+      {tab === 'quizzes' && (
+        <div className="space-y-5">
+          {quizzes.map(q => (
+            <QuizCard key={q.id} quiz={q} />
           ))}
         </div>
       )}
-
-      {/* Users Tab */}
-      {activeTab === 'users' && (
-        <div className="card-parchment">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b-2 border-stone-300">
-                  <th className="text-left py-3 px-2 text-stone-600 font-bold">Name</th>
-                  <th className="text-left py-3 px-2 text-stone-600 font-bold">Email</th>
-                  <th className="text-left py-3 px-2 text-stone-600 font-bold">Team</th>
-                  <th className="text-left py-3 px-2 text-stone-600 font-bold">Team Role</th>
-                  <th className="text-left py-3 px-2 text-stone-600 font-bold">Quizzes</th>
-                  <th className="text-left py-3 px-2 text-stone-600 font-bold">Score</th>
-                  <th className="text-left py-3 px-2 text-stone-600 font-bold">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {users.map(user => (
-                  <tr key={user.id} className="border-b border-stone-200 hover:bg-white/50">
-                    <td className="py-3 px-2 font-bold text-stone-800">
-                      {user.name}
-                      {user.is_admin && <span className="ml-2 text-xs bg-gold/20 text-gold-dark px-2 py-0.5 rounded">Admin</span>}
-                    </td>
-                    <td className="py-3 px-2 text-stone-600">{user.email}</td>
-                    <td className="py-3 px-2 text-stone-600">{user.team_name}</td>
-                    <td className="py-3 px-2">
-                      <select
-                        value={user.team_role}
-                        onChange={e => handleSetTeamRole(user.id, e.target.value as 'member' | 'captain' | 'vice-captain')}
-                        className="bg-white border border-stone-300 rounded-lg px-2 py-1 text-sm text-stone-700"
-                      >
-                        <option value="member">Member</option>
-                        <option value="vice-captain">Vice-captain</option>
-                        <option value="captain">Captain</option>
-                      </select>
-                    </td>
-                    <td className="py-3 px-2 text-stone-600">{user.quiz_count}</td>
-                    <td className="py-3 px-2 text-gold-dark font-bold">{user.total_score}</td>
-                    <td className="py-3 px-2">
-                      <button
-                        onClick={() => handleResetUser(user.id, user.name)}
-                        className="bg-red-100 text-red-700 px-3 py-1 rounded text-sm font-bold hover:bg-red-200 transition"
-                      >
-                        Reset
-                      </button>
-                      <button
-                        onClick={() => handleDeleteUser(user.id, user.name)}
-                        className="ml-2 bg-red-100 text-red-700 px-3 py-1 rounded text-sm font-bold hover:bg-red-200 transition"
-                      >
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {users.length === 0 && (
-            <p className="text-center text-stone-500 py-8">No users registered yet.</p>
-          )}
-        </div>
-      )}
-
-      {/* Teams Tab */}
-      {activeTab === 'teams' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {teams.map(team => (
-            <div key={team.id} className="card-parchment flex items-center gap-4">
-              <div
-                className="w-12 h-12 rounded-full flex items-center justify-center text-white font-bold text-xl"
-                style={{ backgroundColor: team.color }}
-              >
-                {team.name.charAt(0)}
-              </div>
-              <div className="flex-1">
-                <h3 className="font-bold text-stone-800">{team.name}</h3>
-                <p className="text-stone-600">
-                  {users.filter(u => u.team_id === team.id).length} members
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-2xl font-bold text-gold-dark">{team.total_score}</p>
-                <p className="text-stone-500 text-sm">points</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {tab === 'users' && <UsersTab users={users} myId={myId} />}
+      {tab === 'teams' && <TeamsTab teams={teams} />}
     </div>
   );
 }

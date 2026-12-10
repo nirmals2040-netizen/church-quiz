@@ -4,30 +4,79 @@
 
 @layer base {
   body {
-    @apply bg-parchment text-stone-800 font-serif;
+    @apply bg-parchment font-serif text-stone-800 transition-colors duration-700 dark:bg-[#0b1230] dark:text-parchment;
+  }
+  html.dark {
+    color-scheme: dark;
   }
 }
 
 @layer components {
-  .btn-primary {
-    @apply bg-gradient-to-r from-burning-orange to-burning-red text-white px-6 py-3 rounded-lg font-bold shadow-lg hover:shadow-2xl transform hover:scale-105 transition-all duration-300 relative overflow-hidden;
+  /* ── Page background: sunlit sand by day, the night sky by night ── */
+  .page {
+    @apply min-h-screen bg-gradient-to-b from-[#f5e6c8] via-[#efdbb0] to-[#e4c690] transition-colors duration-700
+      dark:from-[#070b1f] dark:via-[#0d1433] dark:to-[#151c40];
   }
-  
-  .btn-primary::before {
-    content: '';
-    position: absolute;
-    top: -50%;
-    left: -50%;
-    width: 200%;
-    height: 200%;
-    background: radial-gradient(circle, rgba(255,255,255,0.3) 0%, transparent 70%);
-    animation: shimmer 3s infinite;
+
+  /* ── Text ── */
+  .ink { @apply text-stone-800 transition-colors duration-500 dark:text-parchment; }
+  .ink-muted { @apply text-stone-600 transition-colors duration-500 dark:text-stone-300; }
+  .ink-soft { @apply text-stone-500 transition-colors duration-500 dark:text-stone-400; }
+
+  /* ── Surfaces ── */
+  .surface {
+    @apply rounded-2xl border border-desert/40 bg-[#fbf3e1]/90 p-5 shadow-[0_10px_30px_rgba(120,80,20,0.15)] backdrop-blur-sm transition-colors duration-700
+      dark:border-[#2d3768] dark:bg-[#141b3d]/85 dark:shadow-[0_10px_30px_rgba(0,0,0,0.45)];
   }
-  
-  .btn-secondary {
-    @apply bg-gradient-to-r from-sea-blue to-sea-light text-white px-6 py-3 rounded-lg font-bold shadow-lg hover:shadow-2xl transform hover:scale-105 transition-all duration-300;
+  .surface-inset {
+    @apply rounded-xl border border-desert/30 bg-white/60 transition-colors duration-700 dark:border-[#2d3768] dark:bg-[#0d1330]/70;
   }
-  
+
+  /* ── Buttons: soft, rounded and smooth, like the day/night switch ── */
+  .btn {
+    @apply relative inline-flex select-none items-center justify-center gap-2 overflow-hidden rounded-full px-5 py-2.5 font-bold
+      transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:scale-[0.97]
+      focus-visible:outline-none focus-visible:ring-4 disabled:pointer-events-none disabled:opacity-50;
+  }
+  .btn-fire { @apply btn bg-gradient-to-r from-burning-orange to-burning-red text-white shadow-md shadow-burning-orange/30 focus-visible:ring-burning-orange/40; }
+  .btn-sea { @apply btn bg-gradient-to-r from-sea-blue to-sea-light text-white shadow-md shadow-sea-blue/30 focus-visible:ring-sea-light/40; }
+  .btn-gold { @apply btn bg-gradient-to-r from-[#f7d36b] to-gold-dark text-stone-900 shadow-md shadow-gold-dark/30 focus-visible:ring-gold/50; }
+  .btn-ghost {
+    @apply btn border border-stone-400/60 bg-white/40 text-stone-700 hover:bg-white/80 focus-visible:ring-stone-400/40
+      dark:border-[#3a4680] dark:bg-white/5 dark:text-parchment dark:hover:bg-white/10;
+  }
+  .btn-danger {
+    @apply btn border border-red-400/70 bg-red-50 text-red-700 hover:bg-red-100 focus-visible:ring-red-300/50
+      dark:border-red-500/50 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-900/50;
+  }
+  .btn-sm { @apply px-3.5 py-1.5 text-sm; }
+
+  /* Header navigation pills */
+  .nav-pill {
+    @apply inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 py-2 text-sm font-semibold
+      transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-[0_6px_18px_rgba(0,0,0,0.25)]
+      active:translate-y-0 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-gold/40;
+  }
+  .nav-pill svg { @apply h-4 w-4 transition-transform duration-300; }
+  .nav-pill:hover svg { @apply -rotate-6 scale-110; }
+
+  /* ── Form fields ── */
+  .input {
+    @apply w-full rounded-xl border border-stone-300 bg-white/80 px-4 py-2.5 text-stone-800 outline-none transition
+      placeholder:text-stone-400 focus:border-gold-dark focus:ring-4 focus:ring-gold/25
+      dark:border-[#34407a] dark:bg-[#0b1129] dark:text-parchment dark:placeholder:text-stone-500 dark:focus:border-gold;
+  }
+  .label { @apply mb-1 block text-sm font-bold text-stone-600 dark:text-stone-300; }
+
+  .chip { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold; }
+  .chip-green { @apply chip bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300; }
+  .chip-red { @apply chip bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300; }
+  .chip-amber { @apply chip bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300; }
+  .chip-stone { @apply chip bg-stone-200 text-stone-600 dark:bg-stone-700/60 dark:text-stone-300; }
+
+  .btn-primary { @apply btn-fire px-6 py-3; }
+  .btn-secondary { @apply btn-sea px-6 py-3; }
+
   .card-parchment {
     @apply bg-gradient-to-br from-parchment via-parchment to-sand border-4 border-desert rounded-xl shadow-2xl p-6 relative overflow-hidden;
     background-image: 
@@ -106,6 +155,15 @@
   
   .card-dark {
     @apply bg-stone-800 text-parchment border-2 border-gold-dark rounded-xl shadow-lg p-6;
+  }
+
+  html.dark .card-parchment,
+  html.dark .card-parchment-scroll {
+    background-image: none;
+    @apply border-[#2d3768] bg-[#141b3d] text-parchment;
+  }
+  html.dark .card-dark {
+    @apply border-[#3a4680] bg-[#0f1533];
   }
 
   .glow-bush {
@@ -229,6 +287,14 @@
 
 ::-webkit-scrollbar-thumb:hover {
   @apply bg-desert-dark;
+}
+
+html.dark ::-webkit-scrollbar-track {
+  @apply bg-[#0b1230];
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  @apply bg-[#34407a];
 }
 
 /* Mobile responsiveness */
@@ -524,4 +590,62 @@ html.dark .tablet-letter {
 @keyframes staffPoise {
   0%, 100% { transform: rotate(-55deg); }
   50% { transform: rotate(-49deg); }
+}
+
+/* ───────────── Parchment scroll for learnings (stays parchment by night, lit by lamplight) ───────────── */
+.scroll-sheet {
+  position: relative;
+  margin: 18px 6px;
+  padding: 34px 28px 30px;
+  color: #3b2412;
+  background:
+    radial-gradient(ellipse at 12% 18%, rgba(160, 110, 40, 0.18), transparent 40%),
+    radial-gradient(ellipse at 85% 80%, rgba(140, 90, 30, 0.2), transparent 45%),
+    radial-gradient(ellipse at 60% 30%, rgba(255, 250, 230, 0.6), transparent 60%),
+    linear-gradient(180deg, #f3e2bb 0%, #ead3a0 55%, #e2c68c 100%);
+  box-shadow:
+    inset 0 0 40px rgba(120, 75, 20, 0.35),
+    inset 0 0 6px rgba(90, 55, 15, 0.4),
+    0 14px 30px rgba(60, 35, 10, 0.35);
+}
+.scroll-sheet::before,
+.scroll-sheet::after {
+  content: '';
+  position: absolute;
+  left: -10px;
+  right: -10px;
+  height: 18px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #a5702f 0%, #6e4317 45%, #8a5a24 70%, #4a2c0e 100%);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+.scroll-sheet::before { top: -9px; }
+.scroll-sheet::after { bottom: -9px; }
+html.dark .scroll-sheet {
+  box-shadow:
+    inset 0 0 50px rgba(90, 50, 10, 0.5),
+    0 0 40px rgba(255, 170, 70, 0.18),
+    0 14px 30px rgba(0, 0, 0, 0.6);
+}
+.scroll-lines {
+  background-image: repeating-linear-gradient(180deg, transparent 0, transparent 33px, rgba(120, 75, 25, 0.22) 33px, rgba(120, 75, 25, 0.22) 34px);
+  line-height: 34px;
+}
+.wax-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 46% 54% 50% 50% / 52% 48% 52% 48%;
+  color: rgba(255, 225, 210, 0.9);
+  font-weight: 700;
+  box-shadow: inset 0 -3px 6px rgba(0, 0, 0, 0.35), inset 0 3px 5px rgba(255, 255, 255, 0.25), 0 3px 6px rgba(0, 0, 0, 0.35);
+}
+
+.banner-wave {
+  transform-origin: left center;
+  animation: bannerWave 2.4s ease-in-out infinite;
+}
+@keyframes bannerWave {
+  0%, 100% { transform: skewY(0deg) scaleX(1); }
+  50% { transform: skewY(-4deg) scaleX(0.94); }
 }

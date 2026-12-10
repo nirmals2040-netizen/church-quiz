@@ -1,31 +1,23 @@
 'use client';
 
 import { saveCrosswordProgress } from '@/lib/actions';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 
-interface CrosswordClue {
-  clue: string;
-  answer: string;
-  number: number;
-  row: number;
-  col: number;
-  direction: 'across' | 'down';
-}
-
-interface PuzzleData {
-  across: CrosswordClue[];
-  down: CrosswordClue[];
-  grid: string[][];
-}
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import type { PuzzleData } from '@/lib/crossword';
 
 interface Props {
   quizId: number;
   puzzleData: PuzzleData;
   savedProgress: Record<string, string>;
   isCompleted: boolean;
+  isSubmitted: boolean;
 }
 
-export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted }: Props) {
+export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted, isSubmitted }: Props) {
+  const router = useRouter();
+  const [submitted, setSubmitted] = useState(isSubmitted);
   const [grid, setGrid] = useState<Record<string, string>>(savedProgress || {});
   const [activeCell, setActiveCell] = useState<string | null>(null);
   const [activeDirection, setActiveDirection] = useState<'across' | 'down'>('across');
@@ -37,6 +29,7 @@ export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted
   const cols = puzzleData.grid[0]?.length || 0;
 
   const handleCellChange = (row: number, col: number, value: string) => {
+    if (submitted) return;
     const key = `${row}-${col}`;
     const letter = value.toUpperCase().slice(-1);
     
@@ -153,29 +146,30 @@ export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted
   const handleSubmit = async () => {
     setSaving(true);
     setSubmitMessage('');
-
     const allCorrect = checkCompletion(grid, false);
     const result = await saveCrosswordProgress(quizId, JSON.stringify(grid), allCorrect, true);
-
+    setSaving(false);
     if (result.error) {
       setSubmitMessage(result.error);
-    } else if (allCorrect) {
-      setCompleted(true);
-      setSubmitMessage('Crossword submitted successfully!');
-    } else {
-      setCompleted(false);
-      setSubmitMessage('Crossword submitted! It is saved with your current answers.');
+      return;
     }
-
-    setSaving(false);
+    setSubmitted(true);
+    setCompleted(allCorrect);
+    setSubmitMessage(allCorrect ? 'Every word is right. Well done!' : 'Crossword submitted with your answers.');
+    router.refresh();
   };
 
+  const filled = Object.values(grid).filter(Boolean).length;
+  const totalCells = puzzleData.grid.flat().filter(Boolean).length;
+
   return (
-    <div className="space-y-8">
-      {/* Crossword Grid */}
-      <div className="card-parchment">
-        <div className="flex justify-center">
-          <div className="inline-block">
+    <div className="space-y-6">
+      <div className="surface">
+        <p className="ink-soft mb-4 text-center text-sm">
+          Tap a square and type. Use the arrow keys to move; the space bar switches between across and down.
+        </p>
+        <div className="flex justify-center overflow-x-auto pb-2">
+          <div className="inline-block rounded-lg border-4 border-stone-800 bg-stone-800 shadow-xl dark:border-[#0b1129] dark:bg-[#0b1129]">
             {Array.from({ length: rows }).map((_, row) => (
               <div key={row} className="flex">
                 {Array.from({ length: cols }).map((_, col) => {
@@ -183,29 +177,29 @@ export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted
                   const key = `${row}-${col}`;
                   const isActive = activeCell === key;
                   const clueNumber = getClueNumber(row, col);
-
-                  if (!hasCell) {
-                    return (
-                      <div key={col} className="w-12 h-12 bg-stone-800 border border-stone-700" />
-                    );
-                  }
-
+                  if (!hasCell) return <div key={col} className="h-10 w-10 sm:h-12 sm:w-12" />;
                   return (
-                    <div key={col} className="relative w-12 h-12 border-2 border-stone-600">
+                    <div key={col} className="relative h-10 w-10 border border-stone-500 sm:h-12 sm:w-12 dark:border-[#34407a]">
                       {clueNumber && (
-                        <span className="absolute top-0 left-1 text-xs font-bold text-stone-600">
-                          {clueNumber}
-                        </span>
+                        <span className="pointer-events-none absolute left-0.5 top-0 text-[10px] font-bold text-stone-500 dark:text-stone-400">{clueNumber}</span>
                       )}
                       <input
                         type="text"
+                        inputMode="text"
+                        autoComplete="off"
                         maxLength={1}
                         value={grid[key] || ''}
+                        readOnly={submitted}
+                        aria-label={`Row ${row + 1}, column ${col + 1}`}
                         onChange={e => handleCellChange(row, col, e.target.value)}
                         onKeyDown={e => handleKeyDown(e, row, col)}
                         onFocus={() => setActiveCell(key)}
-                        className={`w-full h-full text-center text-xl font-bold uppercase outline-none transition-colors
-                          ${isActive ? 'bg-yellow-100 border-sea-blue' : 'bg-white'}`}
+                        ref={el => {
+                          if (el && isActive && document.activeElement !== el) el.focus();
+                        }}
+                        className={`h-full w-full text-center text-lg font-bold uppercase text-stone-800 outline-none transition-colors sm:text-xl dark:text-parchment ${
+                          isActive ? 'bg-amber-100 dark:bg-[#3a3260]' : 'bg-[#fffaf0] dark:bg-[#1a2148]'
+                        }`}
                       />
                     </div>
                   );
@@ -215,75 +209,38 @@ export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted
           </div>
         </div>
 
-        <div className="text-center mt-6">
-          {submitMessage && (
-            <p className={`font-bold mb-4 ${completed ? 'text-green-700' : 'text-amber-700'}`}>
-              {submitMessage}
-            </p>
+        <div className="mt-6 text-center">
+          {submitMessage && <p className={`mb-3 font-bold ${completed ? 'text-green-700 dark:text-green-400' : 'text-amber-700 dark:text-amber-300'}`}>{submitMessage}</p>}
+          {!submitted ? (
+            <>
+              <button type="button" onClick={handleSubmit} disabled={saving} className="btn-sea px-8 py-3">
+                {saving ? 'Submitting…' : 'Submit the crossword'}
+              </button>
+              <p className="ink-soft mt-2 text-xs">{filled}/{totalCells} squares filled · you can submit only once</p>
+            </>
+          ) : (
+            <div className="flex flex-col items-center gap-3">
+              <span className="chip-green">Crossword submitted</span>
+              <Link href={`/quiz/${quizId}/learnings`} className="btn-fire">Next: share your learning →</Link>
+            </div>
           )}
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={saving || completed}
-            className="btn-primary w-full sm:w-auto disabled:opacity-50"
-          >
-            {saving ? 'Submitting...' : completed ? 'Crossword Submitted ✓' : 'Submit Crossword'}
-          </button>
         </div>
+      </div>
 
-        {completed && (
-          <div className="text-center mt-6">
-            <span className="text-4xl">🎉</span>
-            <p className="text-xl font-bold text-green-600 mt-2">Crossword Complete!</p>
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        {([['Across', puzzleData.across, 'text-burning-orange'], ['Down', puzzleData.down, 'text-sea-blue dark:text-sea-light']] as const).map(([title, clues, tone]) => (
+          <div key={title} className="surface">
+            <h3 className="ink mb-3 font-display text-xl font-bold">{title}</h3>
+            <ul className="space-y-2">
+              {clues.map(clue => (
+                <li key={`${title}-${clue.number}`} className="flex gap-2">
+                  <span className={`min-w-[24px] font-bold ${tone}`}>{clue.number}.</span>
+                  <span className="ink-muted">{clue.clue} <span className="ink-soft text-xs">({clue.answer.length})</span></span>
+                </li>
+              ))}
+            </ul>
           </div>
-        )}
-      </div>
-
-      {/* Clues */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="card-parchment">
-          <h3 className="text-xl font-display font-bold text-stone-800 mb-4 flex items-center gap-2">
-            <span>→</span> Across
-          </h3>
-          <ul className="space-y-2">
-            {puzzleData.across.map(clue => (
-              <li key={clue.number} className="flex gap-2">
-                <span className="font-bold text-burning-orange min-w-[24px]">{clue.number}.</span>
-                <span className="text-stone-700">{clue.clue}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="card-parchment">
-          <h3 className="text-xl font-display font-bold text-stone-800 mb-4 flex items-center gap-2">
-            <span>↓</span> Down
-          </h3>
-          <ul className="space-y-2">
-            {puzzleData.down.map(clue => (
-              <li key={clue.number} className="flex gap-2">
-                <span className="font-bold text-sea-blue min-w-[24px]">{clue.number}.</span>
-                <span className="text-stone-700">{clue.clue}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-
-      {/* Submit Section */}
-      <div className="card-parchment p-4">
-        <button
-          onClick={handleSubmit}
-          className="w-full py-2 px-4 text-lg font-bold text-white bg-blue-600 rounded-md transition-all
-            hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50"
-        >
-          {saving ? 'Saving...' : 'Submit Crossword'}
-        </button>
-        {submitMessage && (
-          <p className={`mt-4 text-center text-lg ${submitMessage.includes('failed') ? 'text-red-600' : 'text-green-600'}`}>
-            {submitMessage}
-          </p>
-        )}
+        ))}
       </div>
     </div>
   );
