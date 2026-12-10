@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { LogoutButton } from '@/components/LogoutButton';
 import { JourneyMap, type JourneyQuiz } from '@/components/journey/JourneyMap';
 import { ThemeToggle } from '@/components/journey/ThemeToggle';
+import { BurningBush } from '@/components/BurningBush';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,10 +37,8 @@ export default async function HomePage() {
         </div>
 
         <div className="relative z-10 max-w-2xl text-center">
-          <div className="relative mb-8 inline-block">
-            <div className="animate-bounce text-8xl" style={{ animationDuration: '3s' }}>🔥</div>
-            <div className="absolute -right-4 -top-4 animate-pulse text-4xl">✨</div>
-            <div className="absolute -bottom-2 -left-4 animate-pulse text-3xl" style={{ animationDelay: '1s' }}>✨</div>
+          <div className="mb-4 inline-block">
+            <BurningBush className="h-44 w-44 drop-shadow-[0_0_30px_rgba(255,140,40,0.45)] sm:h-52 sm:w-52" />
           </div>
 
           <h1 className="mb-4 font-display text-6xl font-bold text-gold-gradient">Exodus Quest</h1>
