@@ -22,6 +22,7 @@ import {
 } from '@/lib/actions';
 import { buildCrossword, entriesFromPuzzle, PuzzleData, WordEntry } from '@/lib/crossword';
 import type { TeamStanding } from '@/lib/standings';
+import { LocalTime } from '@/components/LocalTime';
 
 export interface AdminQuestion {
   id: number;
@@ -435,7 +436,7 @@ function UsersTab({ users, myId }: { users: AdminUser[]; myId: number }) {
                   <p className="ink flex-1 font-bold">
                     {u.name} <span className="ink-soft font-normal">@{u.username} · {u.teamName}</span>
                   </p>
-                  <span className="ink-soft text-xs">asked {new Date(u.resetRequestedAt || 0).toLocaleString()}</span>
+                  <span className="ink-soft text-xs">asked <LocalTime value={u.resetRequestedAt || 0} /></span>
                   <button type="button" disabled={pending} onClick={() => run(() => adminDismissResetRequest(u.id))} className="btn-ghost btn-sm">
                     Dismiss
                   </button>
@@ -458,7 +459,7 @@ function UsersTab({ users, myId }: { users: AdminUser[]; myId: number }) {
               <li key={u.id} className="surface-inset flex flex-wrap items-center gap-3 p-3">
                 <div className="min-w-0 flex-1">
                   <p className="ink font-bold">{u.name} <span className="ink-soft font-normal">@{u.username}</span></p>
-                  <p className="ink-soft text-xs">wants to join {u.teamName} · {new Date(u.createdAt.replace(' ', 'T') + 'Z').toLocaleString()}</p>
+                  <p className="ink-soft text-xs">wants to join {u.teamName} · <LocalTime value={u.createdAt} /></p>
                 </div>
                 <button type="button" disabled={pending} onClick={() => confirm(`Reject ${u.name}? Their registration will be removed.`) && run(() => adminRejectUser(u.id))} className="btn-danger btn-sm">Reject</button>
                 <button type="button" disabled={pending} onClick={() => run(() => adminApproveUser(u.id))} className="btn btn-sm bg-green-600 text-white hover:bg-green-700 focus-visible:ring-green-400/40">Approve</button>
