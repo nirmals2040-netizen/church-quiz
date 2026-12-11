@@ -37,7 +37,7 @@ export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted
     setGrid(newGrid);
 
     // Auto-save only; completion is determined by the Submit button.
-    saveCrosswordProgress(quizId, JSON.stringify(newGrid), false);
+    saveCrosswordProgress(quizId, JSON.stringify(newGrid), false).catch(() => {}); // the next keystroke or Submit saves again
 
     // Move to next cell
     moveToNext(row, col, activeDirection);
@@ -84,7 +84,7 @@ export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted
     if (allCorrect) {
       setCompleted(true);
       if (persistCompleted) {
-        saveCrosswordProgress(quizId, JSON.stringify(currentGrid), true);
+        saveCrosswordProgress(quizId, JSON.stringify(currentGrid), true).catch(() => {});
       }
     }
 
@@ -97,7 +97,7 @@ export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted
       if (grid[key]) {
         const newGrid = { ...grid, [key]: '' };
         setGrid(newGrid);
-        saveCrosswordProgress(quizId, JSON.stringify(newGrid), false);
+        saveCrosswordProgress(quizId, JSON.stringify(newGrid), false).catch(() => {}); // the next keystroke or Submit saves again
       } else {
         // Move back
         if (activeDirection === 'across' && col > 0) {
@@ -147,7 +147,7 @@ export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted
     setSaving(true);
     setSubmitMessage('');
     const allCorrect = checkCompletion(grid, false);
-    const result = await saveCrosswordProgress(quizId, JSON.stringify(grid), allCorrect, true);
+    const result = await saveCrosswordProgress(quizId, JSON.stringify(grid), allCorrect, true).catch(() => ({ error: 'Couldn’t reach the server just now. Your letters are still here: please press Submit again.' }));
     setSaving(false);
     if (result.error) {
       setSubmitMessage(result.error);

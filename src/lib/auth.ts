@@ -36,12 +36,24 @@ async function userIdFromToken(token: string): Promise<number | null> {
 
 export async function loadSessionUser(userId: number): Promise<SessionUser | null> {
   await initDb();
-  const result = await getDb().execute({
+  const query = {
     sql: `SELECT u.id, u.name, u.username, u.team_id, u.is_admin, u.team_role, u.is_approved, t.name AS team_name
           FROM users u JOIN teams t ON t.id = u.team_id
           WHERE u.id = ?`,
     args: [userId],
-  });
+  };
+  // Every request looks the member up, so a momentary database hiccup while many people submit at
+  // once must not read as "logged out": try a few times before giving up.
+  let result;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      result = await getDb().execute(query);
+      break;
+    } catch (error) {
+      if (attempt >= 4) throw error;
+      await new Promise(resolve => setTimeout(resolve, 150 * attempt));
+    }
+  }
   const row = result.rows[0];
   // Deleted accounts and registrations still awaiting approval have no session.
   if (!row || Number(row.is_approved) !== 1) return null;

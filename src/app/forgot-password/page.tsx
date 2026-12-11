@@ -15,7 +15,7 @@ export default function ForgotPasswordPage() {
     setLoading(true);
     setError('');
     const form = new FormData(e.currentTarget);
-    const result = await requestPasswordReset(form);
+    const result = await requestPasswordReset(form).catch(() => ({ error: 'Couldn’t reach the server just now. Please try again.' }));
     setLoading(false);
     if (result.error) setError(result.error);
     else setSentFor(String(form.get('username') || '').trim());

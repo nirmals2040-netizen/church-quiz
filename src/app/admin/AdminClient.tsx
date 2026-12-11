@@ -70,7 +70,7 @@ function useAction() {
   const run = <R extends { error?: string }>(fn: () => Promise<R>, after?: (res: R) => void) =>
     start(async () => {
       setError('');
-      const res = await fn();
+      const res = await fn().catch(() => ({ error: 'Couldn’t reach the server just now. Please try again.' }) as R);
       if (res?.error) setError(res.error);
       else {
         after?.(res);

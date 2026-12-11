@@ -1,7 +1,7 @@
 'use server';
 
 import { getDb, initDb } from '@/lib/db';
-import { createToken, requireAdmin, requireAuth, SessionUser, TeamRole } from '@/lib/auth';
+import { createToken, getSession, SessionUser, TeamRole } from '@/lib/auth';
 import { cookies } from 'next/headers';
 import bcrypt from 'bcryptjs';
 import { revalidatePath } from 'next/cache';
@@ -26,22 +26,17 @@ async function setSessionCookie(userId: number) {
   });
 }
 
+// Only a missing or invalid session counts as "not logged in". Any other failure (the database
+// being briefly unreachable) is thrown, so the member is told to try again rather than wrongly told
+// they are logged out, and the real cause shows in the server logs.
 async function session(): Promise<SessionUser | null> {
   await initDb();
-  try {
-    return await requireAuth();
-  } catch {
-    return null;
-  }
+  return getSession();
 }
 
 async function admin(): Promise<SessionUser | null> {
-  await initDb();
-  try {
-    return await requireAdmin();
-  } catch {
-    return null;
-  }
+  const user = await session();
+  return user?.is_admin ? user : null;
 }
 
 // ───────────── Accounts ─────────────

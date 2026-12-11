@@ -87,7 +87,7 @@ export function QuizPageClient({ quizId, questions, submitted, savedAnswers, res
     }
     setSubmitting(true);
     setError('');
-    const res = await submitQuiz(quizId, answers);
+    const res = await submitQuiz(quizId, answers).catch(() => ({ error: 'Couldn’t reach the server just now. Your answers are still here: please press Submit again.' }));
     if (res.error) {
       setError(res.error);
       setSubmitting(false);

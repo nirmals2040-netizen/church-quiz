@@ -31,7 +31,7 @@ export default function RegisterPage() {
     e.preventDefault();
     setLoading(true);
     setError('');
-    const result = await registerUser(new FormData(e.currentTarget));
+    const result: Awaited<ReturnType<typeof registerUser>> = await registerUser(new FormData(e.currentTarget)).catch(() => ({ error: 'Couldn’t reach the server just now. Please try again.' }));
     if (result.error) {
       setError(result.error);
       setLoading(false);

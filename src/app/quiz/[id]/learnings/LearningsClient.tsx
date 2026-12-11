@@ -44,7 +44,7 @@ export function LearningsClient({ quizId, teamName, teamColor, hasSubmitted, lea
     if (!content.trim()) return;
     setSaving(true);
     setError('');
-    const result = await saveLearning(quizId, content);
+    const result = await saveLearning(quizId, content).catch(() => ({ error: 'Couldn’t reach the server just now. Your words are still here: please try again.' }));
     setSaving(false);
     if (result.error) {
       setError(result.error);
