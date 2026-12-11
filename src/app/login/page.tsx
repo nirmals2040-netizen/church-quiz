@@ -16,7 +16,7 @@ export default function LoginPage() {
     e.preventDefault();
     setLoading(true);
     setError('');
-    const result = await loginUser(new FormData(e.currentTarget));
+    const result = await loginUser(new FormData(e.currentTarget)).catch(() => ({ error: 'Couldn’t reach the server just now. Please try again.' }));
     if (result.error) {
       setError(result.error);
       setLoading(false);

@@ -51,17 +51,21 @@ export function QuizPageClient({ quizId, questions, submitted, savedAnswers, res
   const [submitting, setSubmitting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
-  const [now, setNow] = useState(() => Date.now());
+  // The clock starts once the page is in the browser. Reading it on the server as well would give
+  // a time a second or more off by the time the page arrives, and React would redraw the whole page.
+  const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
     if (submitted || !deadlineMs) return;
+    setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [submitted, deadlineMs]);
 
-  const remaining = deadlineMs ? Math.max(0, Math.ceil((deadlineMs - now) / 1000)) : 0;
-  const overtime = deadlineMs ? Math.max(0, Math.floor((now - deadlineMs) / 1000)) : 0;
-  const penalty = deadlineMs ? overtimePenalty(deadlineMs, now) : 0;
+  const ticking = deadlineMs !== null && deadlineMs !== undefined && now !== null;
+  const remaining = ticking ? Math.max(0, Math.ceil((deadlineMs - now) / 1000)) : 0;
+  const overtime = ticking ? Math.max(0, Math.floor((now - deadlineMs) / 1000)) : 0;
+  const penalty = ticking ? overtimePenalty(deadlineMs, now) : 0;
   const answered = questions.filter(q => (answers[q.id] || []).length > 0).length;
 
   const toggle = (questionId: number, option: number) => {
@@ -83,7 +87,7 @@ export function QuizPageClient({ quizId, questions, submitted, savedAnswers, res
     }
     setSubmitting(true);
     setError('');
-    const res = await submitQuiz(quizId, answers);
+    const res = await submitQuiz(quizId, answers).catch(() => ({ error: 'Couldn’t reach the server just now. Your answers are still here: please press Submit again.' }));
     if (res.error) {
       setError(res.error);
       setSubmitting(false);
@@ -143,8 +147,8 @@ export function QuizPageClient({ quizId, questions, submitted, savedAnswers, res
             Answered <b>{answered}</b>/{questions.length}
           </span>
           {overtime === 0 ? (
-            <span className={`font-mono text-lg font-bold tabular-nums ${remaining <= 60 ? 'animate-pulse text-red-300' : 'text-gold'}`}>
-              ⏳ {clock(remaining)}
+            <span className={`font-mono text-lg font-bold tabular-nums ${ticking && remaining <= 60 ? 'animate-pulse text-red-300' : 'text-gold'}`}>
+              ⏳ {ticking ? clock(remaining) : '–:––'}
             </span>
           ) : (
             <span className="font-mono text-sm font-bold tabular-nums text-red-300">

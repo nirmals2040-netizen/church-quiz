@@ -2,6 +2,7 @@
 
 import { saveLearning } from '@/lib/actions';
 import { motion } from 'framer-motion';
+import { LocalTime } from '@/components/LocalTime';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
@@ -43,7 +44,7 @@ export function LearningsClient({ quizId, teamName, teamColor, hasSubmitted, lea
     if (!content.trim()) return;
     setSaving(true);
     setError('');
-    const result = await saveLearning(quizId, content);
+    const result = await saveLearning(quizId, content).catch(() => ({ error: 'Couldn’t reach the server just now. Your words are still here: please try again.' }));
     setSaving(false);
     if (result.error) {
       setError(result.error);
@@ -104,7 +105,7 @@ export function LearningsClient({ quizId, teamName, teamColor, hasSubmitted, lea
                   <Seal color={teamColor} letter={l.userName.charAt(0).toUpperCase()} />
                   <div className="min-w-0">
                     <p className="truncate font-display text-lg font-bold">{l.userName}{l.mine && ' (you)'}</p>
-                    <p className="text-xs opacity-60">{new Date(l.createdAt.replace(' ', 'T') + 'Z').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                    <p className="text-xs opacity-60"><LocalTime value={l.createdAt} dateOnly /></p>
                   </div>
                 </div>
                 <p className="mt-3 whitespace-pre-wrap break-words font-serif text-lg italic leading-relaxed">{l.content}</p>
