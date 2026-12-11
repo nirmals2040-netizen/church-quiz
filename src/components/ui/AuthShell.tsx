@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ThemeToggle } from '@/components/journey/ThemeToggle';
 
 /** Desert backdrop shared by the sign-in and registration pages. Day sky in light mode, starry night in dark. */
-export function AuthShell({ icon, title, subtitle, children }: { icon: string; title: string; subtitle: string; children: React.ReactNode }) {
+export function AuthShell({ icon, title, subtitle, children }: { icon: React.ReactNode; title: string; subtitle: string; children: React.ReactNode }) {
   return (
     <main className="page relative flex min-h-screen items-center justify-center overflow-hidden p-4">
       <div className="pointer-events-none absolute inset-0" aria-hidden>
@@ -17,7 +17,7 @@ export function AuthShell({ icon, title, subtitle, children }: { icon: string; t
       </div>
       <div className="surface relative z-10 w-full max-w-md !p-8">
         <div className="mb-7 text-center">
-          <span className="text-5xl">{icon}</span>
+          {typeof icon === 'string' ? <span className="text-5xl">{icon}</span> : icon}
           <h1 className="mt-3 font-display text-3xl font-bold text-gold-gradient">{title}</h1>
           <p className="ink-muted mt-2">{subtitle}</p>
         </div>

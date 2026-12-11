@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { loginUser } from '@/lib/actions';
 import { AuthShell, FormError } from '@/components/ui/AuthShell';
+import { BurningBush } from '@/components/BurningBush';
 
 export default function LoginPage() {
   const [error, setError] = useState('');
@@ -26,7 +27,9 @@ export default function LoginPage() {
   };
 
   return (
-    <AuthShell icon="🔥" title="Welcome back" subtitle="Sign in to continue your journey">
+    <AuthShell
+      icon={<BurningBush className="mx-auto -mb-2 -mt-4 h-32 w-32 drop-shadow-[0_0_24px_rgba(255,140,40,0.4)]" />}
+      title="Welcome back" subtitle="Sign in to continue your journey">
       <FormError error={error} />
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
