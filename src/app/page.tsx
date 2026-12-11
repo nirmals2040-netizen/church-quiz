@@ -1,6 +1,7 @@
 import { getDb, initDb } from '@/lib/db';
 import { canSeeTeamProgress, getSession } from '@/lib/auth';
 import { formatScore, getStandings } from '@/lib/standings';
+import { getSetting } from '@/lib/settings';
 import { GearIcon, PeopleIcon, TrophyIcon } from '@/components/ui/icons';
 import Link from 'next/link';
 import { LogoutButton } from '@/components/LogoutButton';
@@ -77,7 +78,7 @@ export default async function HomePage() {
 
   // Logged in: the journey map
   const db = getDb();
-  const [quizzes, submissions, crosswords, puzzles, learnings, standings, pending] = await Promise.all([
+  const [quizzes, submissions, crosswords, puzzles, learnings, standings, pending, scoresShown] = await Promise.all([
     db.execute('SELECT id, title, passage_ref, is_unlocked, marks_unlocked FROM quizzes ORDER BY sort_order'),
     db.execute({ sql: 'SELECT quiz_id, score FROM quiz_submissions WHERE user_id = ?', args: [session.id] }),
     db.execute({ sql: 'SELECT quiz_id FROM crossword_progress WHERE user_id = ? AND submitted = 1', args: [session.id] }),
@@ -87,6 +88,7 @@ export default async function HomePage() {
     session.is_admin
       ? db.execute('SELECT COUNT(*) AS n FROM users WHERE is_approved = 0 OR reset_requested_at IS NOT NULL')
       : Promise.resolve(null),
+    getSetting(db, 'team_scores_shown'),
   ]);
 
   const ids = (rows: typeof crosswords.rows) => new Set(rows.map(r => Number(r.quiz_id)));
@@ -128,12 +130,19 @@ export default async function HomePage() {
             <Link
               href="/leaderboard"
               className="group rounded-xl border border-gold/30 bg-black/20 px-4 py-1.5 text-center transition-all duration-300 hover:-translate-y-0.5 hover:border-gold/60 hover:bg-black/30"
-              title="Your team's score: the average of all its members"
+              title={scoresShown || session.is_admin ? "Your team's score: the average of all its members" : 'Your team’s rank. Team scores are sealed until the admin reveals them.'}
             >
-              <p className="text-[10px] uppercase tracking-widest text-parchment/60">
-                {myTeam ? `Team rank #${myTeam.rank}` : 'Team score'}
-              </p>
-              <p className="font-display text-2xl font-bold leading-none text-gold">{formatScore(myTeam?.score ?? 0)}</p>
+              {scoresShown || session.is_admin ? (
+                <>
+                  <p className="text-[10px] uppercase tracking-widest text-parchment/60">{myTeam ? `Team rank #${myTeam.rank}` : 'Team score'}</p>
+                  <p className="font-display text-2xl font-bold leading-none text-gold">{formatScore(myTeam?.score ?? 0)}</p>
+                </>
+              ) : (
+                <>
+                  <p className="text-[10px] uppercase tracking-widest text-parchment/60">Team rank</p>
+                  <p className="font-display text-2xl font-bold leading-none text-gold">{myTeam ? `#${myTeam.rank}` : '–'}</p>
+                </>
+              )}
             </Link>
           </div>
           <nav className="flex items-center gap-2 overflow-x-auto pb-1 text-sm lg:pb-0">

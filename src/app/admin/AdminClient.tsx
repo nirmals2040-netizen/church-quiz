@@ -16,6 +16,7 @@ import {
   adminSaveCrossword,
   adminSetPassword,
   adminSetQuizFlag,
+  adminSetTeamScoresShown,
   adminSetTeamRole,
   adminUpdateQuestion,
 } from '@/lib/actions';
@@ -555,10 +556,23 @@ function UsersTab({ users, myId }: { users: AdminUser[]; myId: number }) {
 
 // ───────────── Teams tab ─────────────
 
-function TeamsTab({ teams }: { teams: AdminTeam[] }) {
+function TeamsTab({ teams, scoresShown }: { teams: AdminTeam[]; scoresShown: boolean }) {
   const { run, pending, error } = useAction();
   return (
     <div>
+      <div className="mb-5 max-w-xl">
+        <Switch
+          on={scoresShown}
+          disabled={pending}
+          onChange={v => run(() => adminSetTeamScoresShown(v))}
+          label={scoresShown ? 'Team scores shown' : 'Team scores sealed'}
+          hint={
+            scoresShown
+              ? 'Members see every team’s score on the leaderboard. Turn off to show ranks only.'
+              : 'Members see only the ranks, based on all marks. Turn on to reveal every team’s score.'
+          }
+        />
+      </div>
       <ErrorNote error={error} />
       <div className="grid gap-4 md:grid-cols-2">
         {teams.map(t => (
@@ -582,14 +596,28 @@ function TeamsTab({ teams }: { teams: AdminTeam[] }) {
           </div>
         ))}
       </div>
-      <p className="ink-soft mt-4 text-xs">A team can be deleted once it has no members. Admin accounts are not counted in team averages.</p>
+      <p className="ink-soft mt-4 text-xs">You always see the full scores here. A team can be deleted once it has no members. Admin accounts are not counted in team averages.</p>
     </div>
   );
 }
 
 // ───────────── Shell ─────────────
 
-export function AdminClient({ initialTab, quizzes, users, teams, myId }: { initialTab: Tab; quizzes: AdminQuiz[]; users: AdminUser[]; teams: AdminTeam[]; myId: number }) {
+export function AdminClient({
+  initialTab,
+  quizzes,
+  users,
+  teams,
+  myId,
+  teamScoresShown,
+}: {
+  initialTab: Tab;
+  quizzes: AdminQuiz[];
+  users: AdminUser[];
+  teams: AdminTeam[];
+  myId: number;
+  teamScoresShown: boolean;
+}) {
   const [tab, setTab] = useState<Tab>(initialTab);
   const waiting = users.filter(u => !u.approved || u.resetRequestedAt !== null).length;
 
@@ -625,7 +653,7 @@ export function AdminClient({ initialTab, quizzes, users, teams, myId }: { initi
         </div>
       )}
       {tab === 'users' && <UsersTab users={users} myId={myId} />}
-      {tab === 'teams' && <TeamsTab teams={teams} />}
+      {tab === 'teams' && <TeamsTab teams={teams} scoresShown={teamScoresShown} />}
     </div>
   );
 }

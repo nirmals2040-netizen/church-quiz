@@ -37,6 +37,7 @@ async function addColumn(db: Client, table: string, column: string, definition: 
  * - quizzes.marks_unlocked: members see their own marks only after the admin reveals them
  * - quiz_submissions.raw_score / time_penalty: score before and after the overtime penalty
  * - users.reset_requested_at: when a member last asked the admin for a new password
+ * - settings: site-wide switches such as whether team scores are shown on the leaderboard
  * - login_attempts: wrong-password count per sign-in name, for the 15-minute lockout
  * - crossword_progress.submitted: missing from databases made by the first versions of the app;
  *   crosswords those versions marked complete count as submitted
@@ -48,6 +49,7 @@ async function migrate(db: Client) {
   await addColumn(db, 'quiz_submissions', 'raw_score', 'INTEGER');
   await addColumn(db, 'quiz_submissions', 'time_penalty', 'INTEGER NOT NULL DEFAULT 0');
   await addColumn(db, 'users', 'reset_requested_at', 'INTEGER');
+  await db.execute('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
   await db.execute(`
     CREATE TABLE IF NOT EXISTS login_attempts (
       login TEXT PRIMARY KEY,
