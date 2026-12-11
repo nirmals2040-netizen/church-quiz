@@ -1,14 +1,14 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import type { TeamStanding } from '@/lib/standings';
+import type { PublicStanding } from '@/lib/standings';
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 const MEDALS = ['#f2c14e', '#c9ced6', '#cd8a4a'];
 
-function Standard({ team, mine }: { team: TeamStanding; mine: boolean }) {
+function Standard({ team, mine }: { team: PublicStanding; mine: boolean }) {
   return (
-    <div className="relative flex flex-col items-center" title={`${team.name}: ${fmt(team.score)}`}>
+    <div className="relative flex flex-col items-center" title={team.score === null ? `${team.name}: rank ${team.rank}` : `${team.name}: ${fmt(team.score)}`}>
       <div className="relative flex items-start">
         {/* Pole */}
         <div className="h-14 w-1 rounded-full bg-gradient-to-b from-[#c9a15a] to-[#5b3a1e] shadow" />
@@ -34,10 +34,20 @@ function Standard({ team, mine }: { team: TeamStanding; mine: boolean }) {
   );
 }
 
-export function LeaderboardRace({ teams, myTeamId, openQuizzes }: { teams: TeamStanding[]; myTeamId: number; openQuizzes: number }) {
-  const leader = Math.max(...teams.map(t => t.score), 0);
-  // The leading team stands at the foot of Sinai; the others are placed in proportion to it.
-  const position = (score: number) => (leader <= 0 ? 4 : 4 + (Math.max(score, 0) / leader) * 74);
+export function LeaderboardRace({ teams, myTeamId, openQuizzes }: { teams: PublicStanding[]; myTeamId: number; openQuizzes: number }) {
+  const scoresShown = teams.every(t => t.score !== null);
+  const leader = Math.max(...teams.map(t => t.score ?? 0), 0);
+  const lastRank = Math.max(...teams.map(t => t.rank), 1);
+  // The leading team stands at the foot of Sinai. With scores shown the others are placed in
+  // proportion to their score; while scores are sealed, by rank alone, so distances give nothing away.
+  const position = (team: PublicStanding) =>
+    scoresShown
+      ? leader <= 0
+        ? 4
+        : 4 + (Math.max(team.score ?? 0, 0) / leader) * 74
+      : lastRank === 1
+        ? 4
+        : 4 + ((lastRank - team.rank) / (lastRank - 1)) * 74;
   const byLane = [...teams].sort((a, b) => a.id - b.id);
 
   return (
@@ -78,13 +88,13 @@ export function LeaderboardRace({ teams, myTeamId, openQuizzes }: { teams: TeamS
                 className="absolute bottom-3 h-2.5 rounded-full"
                 style={{ background: `linear-gradient(90deg, transparent, ${team.color})` }}
                 initial={{ width: '0%' }}
-                animate={{ width: `${position(team.score)}%` }}
+                animate={{ width: `${position(team)}%` }}
                 transition={{ duration: 1.6, delay: 0.2 + lane * 0.12, ease: 'easeOut' }}
               />
               <motion.div
                 className="absolute bottom-4"
                 initial={{ left: '2%' }}
-                animate={{ left: `${position(team.score)}%` }}
+                animate={{ left: `${position(team)}%` }}
                 transition={{ duration: 1.6, delay: 0.2 + lane * 0.12, ease: [0.3, 1.2, 0.5, 1] }}
               >
                 <div className="relative">
@@ -92,11 +102,11 @@ export function LeaderboardRace({ teams, myTeamId, openQuizzes }: { teams: TeamS
                   {/* Name and score sit beside the flag, on whichever side has room. */}
                   <span
                     className={`absolute bottom-1 flex items-center gap-1.5 whitespace-nowrap rounded-full bg-black/55 py-0.5 text-[11px] font-bold text-white backdrop-blur ${
-                      position(team.score) > 45 ? 'right-full mr-1.5 flex-row-reverse pl-1 pr-2.5' : 'left-full ml-1.5 pl-2.5 pr-1'
+                      position(team) > 45 ? 'right-full mr-1.5 flex-row-reverse pl-1 pr-2.5' : 'left-full ml-1.5 pl-2.5 pr-1'
                     }`}
                   >
                     <span className="uppercase tracking-wide opacity-85">{team.name.replace(/^Team\s+/i, '')}</span>
-                    <span className="rounded-full bg-white/90 px-1.5 text-stone-900">{fmt(team.score)}</span>
+                    <span className="rounded-full bg-white/90 px-1.5 text-stone-900">{team.score === null ? `#${team.rank}` : fmt(team.score)}</span>
                   </span>
                 </div>
               </motion.div>
@@ -108,7 +118,7 @@ export function LeaderboardRace({ teams, myTeamId, openQuizzes }: { teams: TeamS
       {/* Rankings */}
       <ol className="mt-8 grid gap-3">
         {teams.map((team, i) => {
-          const gap = leader - team.score;
+          const gap = team.score === null ? 0 : leader - team.score;
           const mine = team.id === myTeamId;
           const participation = team.members && openQuizzes ? Math.round((team.submissions / (team.members * openQuizzes)) * 100) : 0;
           return (
@@ -136,15 +146,25 @@ export function LeaderboardRace({ teams, myTeamId, openQuizzes }: { teams: TeamS
                 </p>
               </div>
               <div className="text-right">
-                <p className="font-display text-2xl font-bold text-gold-dark dark:text-gold">{fmt(team.score)}</p>
-                <p className="ink-soft text-xs">{team.rank === 1 ? 'leading' : `${fmt(Math.round(gap * 10) / 10)} behind`}</p>
+                {team.score === null ? (
+                  <>
+                    <p className="ink-soft text-lg" aria-hidden>🔒</p>
+                    <p className="ink-soft text-xs">score sealed</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="font-display text-2xl font-bold text-gold-dark dark:text-gold">{fmt(team.score)}</p>
+                    <p className="ink-soft text-xs">{team.rank === 1 ? 'leading' : `${fmt(Math.round(gap * 10) / 10)} behind`}</p>
+                  </>
+                )}
               </div>
             </motion.li>
           );
         })}
       </ol>
       <p className="ink-soft mt-4 text-center text-xs">
-        A team&apos;s score is the average total of all its members. Members who haven&apos;t taken a quiz yet count as 0, so every member matters.
+        Teams are ranked by the average total of all their members, counting every quiz taken. Members who haven&apos;t taken a quiz yet count as 0, so every member matters.
+        {!scoresShown && ' The scores themselves stay sealed until the admin reveals them.'}
       </p>
     </section>
   );

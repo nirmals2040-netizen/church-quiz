@@ -10,6 +10,7 @@ import { loadMarkableQuestions, markAnswers, rescoreQuiz } from '@/lib/rescore';
 import { notifyAdmin, siteUrl } from '@/lib/notify';
 import { buildCrossword, WordEntry } from '@/lib/crossword';
 import { hasSubmittedQuiz, learningUnlocked } from '@/lib/progress';
+import { setSetting } from '@/lib/settings';
 
 type Result = { error?: string; success?: boolean };
 
@@ -429,6 +430,14 @@ export async function adminDeleteUser(userId: number): Promise<Result> {
     ],
     'write'
   );
+  revalidatePath('/', 'layout');
+  return { success: true };
+}
+
+/** Shows or hides every team's score on the leaderboard. Ranks are always shown. */
+export async function adminSetTeamScoresShown(shown: boolean): Promise<Result> {
+  if (!(await admin())) return { error: 'Admin access required' };
+  await setSetting(getDb(), 'team_scores_shown', shown);
   revalidatePath('/', 'layout');
   return { success: true };
 }

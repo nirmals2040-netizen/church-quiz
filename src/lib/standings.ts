@@ -49,6 +49,13 @@ export async function getStandings(db: Client): Promise<TeamStanding[]> {
   return teams;
 }
 
+/** What members may see of a team: the score only once the admin has revealed team scores. */
+export type PublicStanding = Omit<TeamStanding, 'score'> & { score: number | null };
+
+export function publicStandings(teams: TeamStanding[], scoresShown: boolean): PublicStanding[] {
+  return teams.map(t => ({ ...t, score: scoresShown ? t.score : null }));
+}
+
 export function formatScore(score: number) {
   return Number.isInteger(score) ? String(score) : score.toFixed(1);
 }

@@ -3,6 +3,7 @@ import { getSession } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { getStandings } from '@/lib/standings';
+import { getSetting } from '@/lib/settings';
 import { isValidPuzzle, PuzzleData } from '@/lib/crossword';
 import { AdminClient, AdminQuiz, AdminTeam, AdminUser } from './AdminClient';
 
@@ -75,7 +76,7 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
     <main className="page">
       <PageHeader title="Admin" subtitle="Quizzes, members and teams" user={session} />
       <section className="mx-auto max-w-6xl px-4 py-8">
-        <AdminClient initialTab={tab} quizzes={adminQuizzes} users={adminUsers} teams={adminTeams} myId={session.id} />
+        <AdminClient initialTab={tab} quizzes={adminQuizzes} users={adminUsers} teams={adminTeams} myId={session.id} teamScoresShown={await getSetting(db, 'team_scores_shown')} />
       </section>
     </main>
   );

@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { formatScore, getStandings } from '@/lib/standings';
+import { getSetting } from '@/lib/settings';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +33,7 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
   const teamId = viewer.is_admin && teamsResult.rows.some(t => Number(t.id) === requested) ? requested : viewer.team_id;
   const team = teamsResult.rows.find(t => Number(t.id) === teamId)!;
 
-  const [quizzes, members, submissions, standings] = await Promise.all([
+  const [quizzes, members, submissions, standings, scoresShown] = await Promise.all([
     db.execute('SELECT id, title, passage_ref, marks_unlocked FROM quizzes ORDER BY sort_order'),
     db.execute({
       sql: `SELECT id, name, username, team_role FROM users
@@ -46,6 +47,7 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
       args: [teamId],
     }),
     getStandings(db),
+    getSetting(db, 'team_scores_shown'),
   ]);
 
   const revealed = (quiz: (typeof quizzes.rows)[number]) => viewer.is_admin || Number(quiz.marks_unlocked) === 1;
@@ -84,9 +86,19 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
 
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="surface">
-            <p className="ink-soft text-xs uppercase tracking-widest">Team score</p>
-            <p className="mt-1 font-display text-3xl font-bold text-gold-dark dark:text-gold">{formatScore(standing?.score ?? 0)}</p>
-            <p className="ink-soft text-xs">Rank #{standing?.rank ?? '–'} · average of all members</p>
+            {scoresShown || viewer.is_admin ? (
+              <>
+                <p className="ink-soft text-xs uppercase tracking-widest">Team score</p>
+                <p className="mt-1 font-display text-3xl font-bold text-gold-dark dark:text-gold">{formatScore(standing?.score ?? 0)}</p>
+                <p className="ink-soft text-xs">Rank #{standing?.rank ?? '–'} · average of all members</p>
+              </>
+            ) : (
+              <>
+                <p className="ink-soft text-xs uppercase tracking-widest">Team rank</p>
+                <p className="mt-1 font-display text-3xl font-bold text-gold-dark dark:text-gold">#{standing?.rank ?? '–'}</p>
+                <p className="ink-soft text-xs">The team score is sealed until the admin reveals it</p>
+              </>
+            )}
           </div>
           <div className="surface">
             <p className="ink-soft text-xs uppercase tracking-widest">Members</p>
