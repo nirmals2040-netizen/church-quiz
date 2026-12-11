@@ -18,7 +18,7 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
     db.execute('SELECT * FROM quizzes ORDER BY sort_order'),
     db.execute('SELECT id, quiz_id, question_text, options, correct_options FROM questions ORDER BY quiz_id, sort_order'),
     db.execute('SELECT quiz_id, puzzle_data FROM crossword_puzzles'),
-    db.execute(`SELECT u.id, u.name, u.username, u.team_id, u.is_admin, u.team_role, u.is_approved, u.created_at, t.name AS team_name,
+    db.execute(`SELECT u.id, u.name, u.username, u.team_id, u.is_admin, u.team_role, u.is_approved, u.created_at, u.reset_requested_at, t.name AS team_name,
                   (SELECT COUNT(*) FROM quiz_submissions WHERE user_id = u.id) AS quiz_count,
                   (SELECT COALESCE(SUM(score), 0) FROM quiz_submissions WHERE user_id = u.id) AS total_score
                 FROM users u JOIN teams t ON t.id = u.team_id
@@ -61,6 +61,7 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
     role: String(u.team_role) as AdminUser['role'],
     approved: Number(u.is_approved) === 1,
     createdAt: String(u.created_at),
+    resetRequestedAt: u.reset_requested_at === null ? null : Number(u.reset_requested_at),
     quizCount: Number(u.quiz_count),
     totalScore: Number(u.total_score),
   }));

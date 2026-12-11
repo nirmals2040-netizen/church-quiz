@@ -10,6 +10,7 @@ import {
   adminDeleteQuestion,
   adminDeleteTeam,
   adminDeleteUser,
+  adminDismissResetRequest,
   adminRejectUser,
   adminResetUser,
   adminSaveCrossword,
@@ -49,6 +50,8 @@ export interface AdminUser {
   role: 'member' | 'captain' | 'vice-captain';
   approved: boolean;
   createdAt: string;
+  /** When the member asked for a new password (ms), or null. */
+  resetRequestedAt: number | null;
   quizCount: number;
   totalScore: number;
 }
@@ -353,21 +356,64 @@ function QuizCard({ quiz }: { quiz: AdminQuiz }) {
   );
 }
 
+/** Lets the admin give a member a new password; it also clears a lockout and any open request. */
+function SetPasswordForm({ user, onDone }: { user: AdminUser; onDone?: () => void }) {
+  const { run, pending, error } = useAction();
+  const [pw, setPw] = useState('');
+  const [shown, setShown] = useState(false);
+  const [done, setDone] = useState('');
+  return (
+    <div>
+      <form
+        className="flex flex-wrap items-center gap-2"
+        onSubmit={e => {
+          e.preventDefault();
+          const value = pw;
+          run(() => adminSetPassword(user.id, value), () => {
+            setDone(`New password set for @${user.username}. Tell them to sign in with it.`);
+            setPw('');
+            onDone?.();
+          });
+        }}
+      >
+        <label htmlFor={`pw-${user.id}`} className="ink text-sm font-bold">
+          New password for {user.name}
+        </label>
+        <input
+          id={`pw-${user.id}`}
+          type={shown ? 'text' : 'password'}
+          value={pw}
+          onChange={e => {
+            setPw(e.target.value);
+            setDone('');
+          }}
+          minLength={6}
+          required
+          autoComplete="new-password"
+          className="input !w-56 !py-1.5 text-sm"
+          placeholder="At least 6 characters"
+        />
+        <button type="button" onClick={() => setShown(v => !v)} className="btn-ghost btn-sm">
+          {shown ? 'Hide' : 'Show'}
+        </button>
+        <button type="submit" disabled={pending || pw.length < 6} className="btn-fire btn-sm">
+          {pending ? 'Saving…' : 'Set password'}
+        </button>
+        {done && <span className="text-sm font-bold text-green-700 dark:text-green-400">{done}</span>}
+      </form>
+      <ErrorNote error={error} />
+    </div>
+  );
+}
+
 // ───────────── Users tab ─────────────
 
 function UsersTab({ users, myId }: { users: AdminUser[]; myId: number }) {
   const { run, pending, error } = useAction();
   const [query, setQuery] = useState('');
   const [pwFor, setPwFor] = useState<number | null>(null);
-  const [newPw, setNewPw] = useState('');
-  const [pwShown, setPwShown] = useState(false);
-  const [pwDone, setPwDone] = useState('');
-  const openPassword = (id: number) => {
-    setPwFor(pwFor === id ? null : id);
-    setNewPw('');
-    setPwShown(false);
-    setPwDone('');
-  };
+  const openPassword = (id: number) => setPwFor(pwFor === id ? null : id);
+  const helpWanted = users.filter(u => u.approved && u.resetRequestedAt !== null).sort((a, b) => (b.resetRequestedAt || 0) - (a.resetRequestedAt || 0));
   const waiting = users.filter(u => !u.approved);
   const q = query.trim().toLowerCase();
   const members = users.filter(u => u.approved && (!q || u.name.toLowerCase().includes(q) || u.username.includes(q) || u.teamName.toLowerCase().includes(q)));
@@ -375,6 +421,30 @@ function UsersTab({ users, myId }: { users: AdminUser[]; myId: number }) {
   return (
     <div className="space-y-6">
       <ErrorNote error={error} />
+      {helpWanted.length > 0 && (
+        <div className="surface border-2 !border-amber-400/70">
+          <h3 className="ink font-display text-xl font-bold">
+            Password help requested <span className="chip-amber ml-1 align-middle">{helpWanted.length}</span>
+          </h3>
+          <p className="ink-soft mt-1 text-sm">These members pressed “Forgot password?”. Set a new password and tell them; that also unlocks them.</p>
+          <ul className="mt-3 space-y-2">
+            {helpWanted.map(u => (
+              <li key={u.id} className="surface-inset p-3">
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <p className="ink flex-1 font-bold">
+                    {u.name} <span className="ink-soft font-normal">@{u.username} · {u.teamName}</span>
+                  </p>
+                  <span className="ink-soft text-xs">asked {new Date(u.resetRequestedAt || 0).toLocaleString()}</span>
+                  <button type="button" disabled={pending} onClick={() => run(() => adminDismissResetRequest(u.id))} className="btn-ghost btn-sm">
+                    Dismiss
+                  </button>
+                </div>
+                <SetPasswordForm user={u} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="surface">
         <h3 className="ink font-display text-xl font-bold">
           Waiting for approval {waiting.length > 0 && <span className="chip-red ml-1 align-middle">{waiting.length}</span>}
@@ -463,45 +533,12 @@ function UsersTab({ users, myId }: { users: AdminUser[]; myId: number }) {
                 {pwFor === u.id && (
                   <tr className="border-b border-desert/20 bg-white/30 dark:border-[#2d3768]/60 dark:bg-white/5">
                     <td colSpan={6} className="px-4 py-3">
-                      <form
-                        className="flex flex-wrap items-center gap-2"
-                        onSubmit={e => {
-                          e.preventDefault();
-                          const pw = newPw;
-                          run(() => adminSetPassword(u.id, pw), () => {
-                            setPwDone(`New password set for @${u.username}. Tell them to sign in with it.`);
-                            setNewPw('');
-                          });
-                        }}
-                      >
-                        <label htmlFor={`pw-${u.id}`} className="ink text-sm font-bold">
-                          New password for {u.name}
-                        </label>
-                        <input
-                          id={`pw-${u.id}`}
-                          type={pwShown ? 'text' : 'password'}
-                          value={newPw}
-                          onChange={e => {
-                            setNewPw(e.target.value);
-                            setPwDone('');
-                          }}
-                          minLength={6}
-                          required
-                          autoComplete="new-password"
-                          className="input !w-56 !py-1.5 text-sm"
-                          placeholder="At least 6 characters"
-                        />
-                        <button type="button" onClick={() => setPwShown(v => !v)} className="btn-ghost btn-sm">
-                          {pwShown ? 'Hide' : 'Show'}
-                        </button>
-                        <button type="submit" disabled={pending || newPw.length < 6} className="btn-fire btn-sm">
-                          {pending ? 'Saving…' : 'Set password'}
-                        </button>
+                      <div className="flex flex-wrap items-start gap-2">
+                        <SetPasswordForm user={u} />
                         <button type="button" onClick={() => setPwFor(null)} className="btn-ghost btn-sm">
                           Close
                         </button>
-                        {pwDone && <span className="text-sm font-bold text-green-700 dark:text-green-400">{pwDone}</span>}
-                      </form>
+                      </div>
                     </td>
                   </tr>
                 )}
@@ -554,7 +591,7 @@ function TeamsTab({ teams }: { teams: AdminTeam[] }) {
 
 export function AdminClient({ initialTab, quizzes, users, teams, myId }: { initialTab: Tab; quizzes: AdminQuiz[]; users: AdminUser[]; teams: AdminTeam[]; myId: number }) {
   const [tab, setTab] = useState<Tab>(initialTab);
-  const waiting = users.filter(u => !u.approved).length;
+  const waiting = users.filter(u => !u.approved || u.resetRequestedAt !== null).length;
 
   const choose = (t: Tab) => {
     setTab(t);

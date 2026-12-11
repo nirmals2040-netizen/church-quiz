@@ -85,7 +85,7 @@ export default async function HomePage() {
     db.execute({ sql: 'SELECT quiz_id FROM learnings WHERE user_id = ?', args: [session.id] }),
     getStandings(db),
     session.is_admin
-      ? db.execute('SELECT COUNT(*) AS n FROM users WHERE is_approved = 0')
+      ? db.execute('SELECT COUNT(*) AS n FROM users WHERE is_approved = 0 OR reset_requested_at IS NOT NULL')
       : Promise.resolve(null),
   ]);
 
