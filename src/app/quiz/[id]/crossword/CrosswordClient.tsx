@@ -1,7 +1,7 @@
 'use client';
 
 import { saveCrosswordProgress } from '@/lib/actions';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -25,6 +25,33 @@ export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted
   const [submitMessage, setSubmitMessage] = useState('');
   const [saving, setSaving] = useState(false);
 
+  // Letters are saved once the member pauses typing, not on every key. Saves from one page go to
+  // the server one after another, so saving each letter would build a queue on a slow connection
+  // and the Submit button would have to wait behind it.
+  const pendingSave = useRef<string | null>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushSave = useCallback(() => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    const data = pendingSave.current;
+    pendingSave.current = null;
+    if (data) saveCrosswordProgress(quizId, data, false).catch(() => {}); // Submit saves the whole grid anyway
+  }, [quizId]);
+  const queueSave = (nextGrid: Record<string, string>) => {
+    pendingSave.current = JSON.stringify(nextGrid);
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(flushSave, 1500);
+  };
+  useEffect(() => {
+    // Save what is waiting when the member switches app, locks the phone or leaves the page.
+    const onHide = () => document.visibilityState === 'hidden' && flushSave();
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      flushSave();
+    };
+  }, [flushSave]);
+
   const rows = puzzleData.grid.length;
   const cols = puzzleData.grid[0]?.length || 0;
 
@@ -37,7 +64,7 @@ export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted
     setGrid(newGrid);
 
     // Auto-save only; completion is determined by the Submit button.
-    saveCrosswordProgress(quizId, JSON.stringify(newGrid), false).catch(() => {}); // the next keystroke or Submit saves again
+    queueSave(newGrid);
 
     // Move to next cell
     moveToNext(row, col, activeDirection);
@@ -97,7 +124,7 @@ export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted
       if (grid[key]) {
         const newGrid = { ...grid, [key]: '' };
         setGrid(newGrid);
-        saveCrosswordProgress(quizId, JSON.stringify(newGrid), false).catch(() => {}); // the next keystroke or Submit saves again
+        queueSave(newGrid);
       } else {
         // Move back
         if (activeDirection === 'across' && col > 0) {
@@ -144,6 +171,10 @@ export function CrosswordClient({ quizId, puzzleData, savedProgress, isCompleted
   };
 
   const handleSubmit = async () => {
+    // The submit below carries the whole grid, so a letter save still waiting is not needed.
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    pendingSave.current = null;
     setSaving(true);
     setSubmitMessage('');
     const allCorrect = checkCompletion(grid, false);
