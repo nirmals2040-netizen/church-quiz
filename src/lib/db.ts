@@ -36,6 +36,8 @@ async function addColumn(db: Client, table: string, column: string, definition: 
  * - users.is_approved: new registrations wait for the admin; existing accounts stay approved
  * - quizzes.marks_unlocked: members see their own marks only after the admin reveals them
  * - quiz_submissions.raw_score / time_penalty: score before and after the overtime penalty
+ * - users.reset_requested_at: when a member last asked the admin for a new password
+ * - login_attempts: wrong-password count per sign-in name, for the 15-minute lockout
  * - crossword_progress.submitted: missing from databases made by the first versions of the app;
  *   crosswords those versions marked complete count as submitted
  */
@@ -45,6 +47,14 @@ async function migrate(db: Client) {
   await addColumn(db, 'quizzes', 'marks_unlocked', 'INTEGER NOT NULL DEFAULT 0');
   await addColumn(db, 'quiz_submissions', 'raw_score', 'INTEGER');
   await addColumn(db, 'quiz_submissions', 'time_penalty', 'INTEGER NOT NULL DEFAULT 0');
+  await addColumn(db, 'users', 'reset_requested_at', 'INTEGER');
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS login_attempts (
+      login TEXT PRIMARY KEY,
+      failures INTEGER NOT NULL DEFAULT 0,
+      locked_until INTEGER NOT NULL DEFAULT 0
+    )
+  `);
   if (await addColumn(db, 'crossword_progress', 'submitted', 'INTEGER NOT NULL DEFAULT 0')) {
     await db.execute('UPDATE crossword_progress SET submitted = 1 WHERE completed = 1');
   }

@@ -92,29 +92,98 @@ export async function registerUser(formData: FormData): Promise<Result & { pendi
   return { success: true, pending: true };
 }
 
+const MAX_TRIES = 5;
+const LOCK_MINUTES = 15;
+
 export async function loginUser(formData: FormData): Promise<Result> {
   await initDb();
   const db = getDb();
 
-  const login = String(formData.get('username') || '').trim().toLowerCase();
+  const login = String(formData.get('username') || '').trim().toLowerCase().slice(0, 200);
   const password = String(formData.get('password') || '');
   if (!login || !password) return { error: 'Username and password are required' };
 
+  // After MAX_TRIES wrong passwords the name is locked for a while, so passwords cannot be guessed.
+  // Unknown names are counted too, so the replies never reveal which usernames exist.
   // Accounts made before usernames can still sign in with their email.
   const result = await db.execute({
     sql: 'SELECT id, password_hash, is_approved FROM users WHERE username = ? OR lower(email) = ?',
     args: [login, login],
   });
   const user = result.rows[0];
-  if (!user || !(await bcrypt.compare(password, String(user.password_hash)))) {
-    return { error: 'Invalid username or password' };
+  // Count per account, so a username and an email cannot be used for twice the tries.
+  const key = user ? `user:${user.id}` : `name:${login}`;
+
+  const now = Date.now();
+  const attempt = (await db.execute({ sql: 'SELECT failures, locked_until FROM login_attempts WHERE login = ?', args: [key] })).rows[0];
+  const lockedUntil = attempt ? Number(attempt.locked_until) : 0;
+  if (lockedUntil > now) {
+    const minutes = Math.ceil((lockedUntil - now) / 60000);
+    return { error: `Too many wrong passwords. This account is locked for ${minutes} more minute${minutes === 1 ? '' : 's'}. Use "Forgot password?" if you need help.` };
   }
+
+  if (!user || !(await bcrypt.compare(password, String(user.password_hash)))) {
+    // A lock that has run out starts the count again.
+    const failures = (lockedUntil > 0 ? 0 : attempt ? Number(attempt.failures) : 0) + 1;
+    const lock = failures >= MAX_TRIES;
+    await db.execute({
+      sql: `INSERT INTO login_attempts (login, failures, locked_until) VALUES (?, ?, ?)
+            ON CONFLICT(login) DO UPDATE SET failures = excluded.failures, locked_until = excluded.locked_until`,
+      args: [key, lock ? 0 : failures, lock ? now + LOCK_MINUTES * 60000 : 0],
+    });
+    if (lock) return { error: `Too many wrong passwords. This account is locked for ${LOCK_MINUTES} minutes. Use "Forgot password?" if you need help.` };
+    const left = MAX_TRIES - failures;
+    return { error: left <= 2 ? `Invalid username or password. ${left} ${left === 1 ? 'try' : 'tries'} left before a ${LOCK_MINUTES}-minute lock.` : 'Invalid username or password' };
+  }
+  await db.execute({ sql: 'DELETE FROM login_attempts WHERE login = ?', args: [key] });
   if (Number(user.is_approved) !== 1) {
     return { error: 'Your registration is waiting for the admin to approve it. Please try again later.' };
   }
 
   await setSessionCookie(Number(user.id));
   revalidatePath('/');
+  return { success: true };
+}
+
+/**
+ * "Forgot password?": members have no email, so the admin is asked (phone alert + Admin → Users)
+ * to set a new password. The reply is the same whether or not the username exists.
+ */
+export async function requestPasswordReset(formData: FormData): Promise<Result> {
+  await initDb();
+  const db = getDb();
+  const login = String(formData.get('username') || '').trim().toLowerCase().slice(0, 200);
+  if (!login) return { error: 'Enter your username' };
+
+  const row = (
+    await db.execute({
+      sql: `SELECT u.id, u.name, u.username, u.reset_requested_at, t.name AS team_name
+            FROM users u JOIN teams t ON t.id = u.team_id
+            WHERE (u.username = ? OR lower(u.email) = ?) AND u.is_approved = 1`,
+      args: [login, login],
+    })
+  ).rows[0];
+  if (row) {
+    const now = Date.now();
+    const last = row.reset_requested_at === null ? 0 : Number(row.reset_requested_at);
+    await db.execute({ sql: 'UPDATE users SET reset_requested_at = ? WHERE id = ?', args: [now, row.id] });
+    // One phone alert per member every 10 minutes, however often the button is pressed.
+    if (now - last > 10 * 60000) {
+      await notifyAdmin(
+        'Password help requested',
+        `${row.name} (@${row.username}, ${row.team_name}) forgot their password. Set a new one in Admin → Users.`,
+        siteUrl('/admin?tab=users')
+      );
+    }
+    revalidatePath('/admin');
+  }
+  return { success: true };
+}
+
+export async function adminDismissResetRequest(userId: number): Promise<Result> {
+  if (!(await admin())) return { error: 'Admin access required' };
+  await getDb().execute({ sql: 'UPDATE users SET reset_requested_at = NULL WHERE id = ?', args: [userId] });
+  revalidatePath('/', 'layout');
   return { success: true };
 }
 
@@ -315,8 +384,18 @@ export async function adminSetPassword(userId: number, newPassword: string): Pro
   if (typeof newPassword !== 'string' || newPassword.length < 6) return { error: 'The new password must be at least 6 characters' };
   if (newPassword.length > 200) return { error: 'That password is too long' };
   const hash = await bcrypt.hash(newPassword, 10);
-  const res = await getDb().execute({ sql: 'UPDATE users SET password_hash = ? WHERE id = ?', args: [hash, userId] });
-  if (res.rowsAffected === 0) return { error: 'That member no longer exists' };
+  const db = getDb();
+  const user = (await db.execute({ sql: 'SELECT id FROM users WHERE id = ?', args: [userId] })).rows[0];
+  if (!user) return { error: 'That member no longer exists' };
+  // A new password also answers any open request and lifts a lockout.
+  await db.batch(
+    [
+      { sql: 'UPDATE users SET password_hash = ?, reset_requested_at = NULL WHERE id = ?', args: [hash, userId] },
+      { sql: 'DELETE FROM login_attempts WHERE login = ?', args: [`user:${userId}`] },
+    ],
+    'write'
+  );
+  revalidatePath('/', 'layout');
   return { success: true };
 }
 

@@ -37,7 +37,12 @@ export default function LoginPage() {
           <input id="username" name="username" required autoComplete="username" autoCapitalize="none" spellCheck={false} className="input" placeholder="e.g. miriam_g" />
         </div>
         <div>
-          <label className="label" htmlFor="password">Password</label>
+          <div className="flex items-baseline justify-between">
+            <label className="label" htmlFor="password">Password</label>
+            <Link href="/forgot-password" className="text-sm font-bold text-gold-dark hover:underline dark:text-gold">
+              Forgot password?
+            </Link>
+          </div>
           <input id="password" type="password" name="password" required autoComplete="current-password" className="input" placeholder="••••••••" />
         </div>
         <button type="submit" disabled={loading} className="btn-primary w-full text-lg">
