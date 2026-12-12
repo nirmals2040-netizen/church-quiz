@@ -238,3 +238,18 @@ export const SAMPLE_CROSSWORD: WordEntry[] = [
   { clue: 'God said "I ___ WHO I AM"', answer: 'AM' },
   { clue: 'Moses\' sister who watched over him', answer: 'MIRIAM' },
 ];
+
+/** A crossword for Quiz 3 (Exodus 9-12). */
+export const QUIZ3_CROSSWORD: WordEntry[] = [
+  { answer: 'FIRSTBORN', clue: 'At midnight the LORD struck down every ___ in the land of Egypt (Exodus 12:29)' },
+  { answer: 'DARKNESS', clue: 'The ninth plague: thick ___ over all Egypt for three days (Exodus 10:22)' },
+  { answer: 'PASSOVER', clue: '"It is the LORD\'s ___" (Exodus 12:11)' },
+  { answer: 'LOCUSTS', clue: 'The eighth plague, brought by an east wind (Exodus 10:13)' },
+  { answer: 'HYSSOP', clue: 'Plant dipped in the blood to strike the lintel and doorposts (Exodus 12:22)' },
+  { answer: 'GOSHEN', clue: 'The only land where there was no hail (Exodus 9:26)' },
+  { answer: 'SUCCOTH', clue: 'The Israelites journeyed from Rameses to ___ (Exodus 12:37)' },
+  { answer: 'BLOOD', clue: 'Put on the doorposts as a sign, so the LORD would pass over (Exodus 12:13)' },
+  { answer: 'BOILS', clue: 'Sores that broke out on people and animals from the soot of the furnace (Exodus 9:10)' },
+  { answer: 'LAMB', clue: 'Each household took one, without blemish, on the tenth day (Exodus 12:3-5)' },
+  { answer: 'HAIL', clue: 'The seventh plague, with fire running along the ground (Exodus 9:23)' },
+];
