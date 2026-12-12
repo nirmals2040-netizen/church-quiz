@@ -230,7 +230,7 @@ export function QuizPageClient({ quizId, questions, submitted, savedAnswers, res
               </p>
             </div>
           ) : (
-            <p className="ink-muted mt-2">Your marks are sealed for now. The admin will reveal them when everyone has finished.</p>
+            <p className="ink-muted mt-2">The admin will reveal your marks when everyone has finished.</p>
           )}
           <div className="mt-5 flex flex-wrap justify-center gap-3">
             <Link href={`/quiz/${quizId}/learnings`} className="btn-fire">

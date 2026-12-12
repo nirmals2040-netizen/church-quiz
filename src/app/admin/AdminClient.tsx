@@ -373,7 +373,7 @@ function QuizCard({ quiz }: { quiz: AdminQuiz }) {
       </div>
 
       <div className="mt-4 grid gap-2 md:grid-cols-3">
-        <Switch on={quiz.open} disabled={pending} onChange={v => run(() => adminSetQuizFlag(quiz.id, 'open', v))} label={quiz.open ? 'Quiz open' : 'Quiz sealed'} hint="Members can take the quiz. Off shows the stone tablets." />
+        <Switch on={quiz.open} disabled={pending} onChange={v => run(() => adminSetQuizFlag(quiz.id, 'open', v))} label={quiz.open ? 'Quiz open' : 'Quiz closed'} hint="Members can take the quiz. Off shows the stone tablets." />
         <Switch on={quiz.answers} disabled={pending} onChange={v => run(() => adminSetQuizFlag(quiz.id, 'answers', v))} label={quiz.answers ? 'Answer key shown' : 'Answer key hidden'} hint="After submitting, members see which options were correct." />
         <Switch on={quiz.marks} disabled={pending} onChange={v => run(() => adminSetQuizFlag(quiz.id, 'marks', v))} label={quiz.marks ? 'Marks shown' : 'Marks hidden'} hint="Members see their own marks, and captains see team stats." />
       </div>
@@ -671,7 +671,7 @@ function TeamsTab({ teams, scoresShown }: { teams: AdminTeam[]; scoresShown: boo
           on={scoresShown}
           disabled={pending}
           onChange={v => run(() => adminSetTeamScoresShown(v))}
-          label={scoresShown ? 'Team scores shown' : 'Team scores sealed'}
+          label={scoresShown ? 'Team scores shown' : 'Team scores hidden'}
           hint={
             scoresShown
               ? 'Members see every team’s score on the leaderboard. Turn off to show ranks only.'
