@@ -297,7 +297,7 @@ function JourneyEnd() {
         “You yourselves have seen what I did to the Egyptians, and how I bore you on eagles’ wings and brought you to myself.”
         <span className="ink-soft mt-1 block text-sm not-italic">Exodus 19:4</span>
       </blockquote>
-      <p className="mt-6 font-display text-2xl font-bold text-burning-orange">See you at the camp! 🏕️</p>
+      <p className="mt-6 font-display text-2xl font-bold text-burning-orange">See you at Glorious Promised Land! 🏕️</p>
     </div>
   );
 }
