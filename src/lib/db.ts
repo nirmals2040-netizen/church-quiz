@@ -1,4 +1,5 @@
 import { createClient, Client } from '@libsql/client';
+import { buildCrossword, entriesFromPuzzle, isValidPuzzle, puzzleMatchesClues, SAMPLE_CROSSWORD } from './crossword';
 
 let db: Client | null = null;
 
@@ -39,6 +40,9 @@ async function addColumn(db: Client, table: string, column: string, definition: 
  * - users.reset_requested_at: when a member last asked the admin for a new password
  * - settings: site-wide switches such as whether team scores are shown on the leaderboard
  * - login_attempts: wrong-password count per sign-in name, for the 15-minute lockout
+ * - crossword_puzzles: a puzzle whose squares don't match its clues is laid out again from its words
+ * - questions.kind: 'mcq' (options, accepted answers as sets of options) or 'blank' (fill in the
+ *   blank, accepted answers as words); earlier questions are all multiple choice
  * - crossword_progress.submitted: missing from databases made by the first versions of the app;
  *   crosswords those versions marked complete count as submitted
  */
@@ -57,6 +61,25 @@ async function migrate(db: Client) {
       locked_until INTEGER NOT NULL DEFAULT 0
     )
   `);
+  await addColumn(db, 'questions', 'kind', "TEXT NOT NULL DEFAULT 'mcq'");
+
+  // The sample crossword of the first versions had squares that didn't match its clues, so it could
+  // never be solved. Lay out any such puzzle again from its words.
+  for (const row of (await db.execute('SELECT quiz_id, puzzle_data FROM crossword_puzzles')).rows) {
+    let puzzle: unknown = null;
+    try {
+      puzzle = JSON.parse(String(row.puzzle_data));
+    } catch {
+      continue;
+    }
+    if (!isValidPuzzle(puzzle) || puzzleMatchesClues(puzzle)) continue;
+    let { puzzle: rebuilt, unplaced } = buildCrossword(entriesFromPuzzle(puzzle));
+    // The old sample's BUSH crosses none of its other words; the new sample asks for HOREB instead.
+    if (unplaced.length && puzzle.across.some(c => c.answer === 'BUSH' && /burning but not consumed/.test(c.clue))) {
+      rebuilt = buildCrossword(SAMPLE_CROSSWORD).puzzle;
+    }
+    if (rebuilt) await db.execute({ sql: 'UPDATE crossword_puzzles SET puzzle_data = ? WHERE quiz_id = ?', args: [JSON.stringify(rebuilt), Number(row.quiz_id)] });
+  }
   if (await addColumn(db, 'crossword_progress', 'submitted', 'INTEGER NOT NULL DEFAULT 0')) {
     await db.execute('UPDATE crossword_progress SET submitted = 1 WHERE completed = 1');
   }
@@ -448,25 +471,8 @@ async function setupDb() {
       });
     }
 
-    // Seed a simple crossword for Quiz 1
-    const crosswordData = {
-      across: [
-        { clue: 'Moses saw this burning but not consumed', answer: 'BUSH', number: 1, row: 0, col: 0, direction: 'across' },
-        { clue: 'Moses\' brother who spoke for him', answer: 'AARON', number: 3, row: 2, col: 0, direction: 'across' },
-        { clue: 'The river that turned to blood', answer: 'NILE', number: 5, row: 4, col: 1, direction: 'across' },
-      ],
-      down: [
-        { clue: 'God said "I ___ WHO I AM"', answer: 'AM', number: 2, row: 0, col: 2, direction: 'down' },
-        { clue: 'Moses\' sister who watched over him', answer: 'MIRIAM', number: 4, row: 0, col: 4, direction: 'down' },
-      ],
-      grid: [
-        ['B', 'U', 'A', '', 'M'],
-        ['U', '', 'M', '', 'I'],
-        ['A', 'A', 'R', 'O', 'N'],
-        ['S', '', '', '', ''],
-        ['N', 'I', 'L', 'E', ''],
-      ],
-    };
+    // Seed a simple crossword for Quiz 1, laid out from its words so the squares match the clues.
+    const crosswordData = buildCrossword(SAMPLE_CROSSWORD).puzzle;
 
     await db.execute({
       sql: 'INSERT INTO crossword_puzzles (quiz_id, puzzle_data) VALUES (?, ?)',

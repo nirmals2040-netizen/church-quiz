@@ -481,14 +481,14 @@ function CheckpointBody({ quiz, placeName }: { quiz: JourneyQuiz; placeName: str
       <div>
         <StrikeTheRock quizId={quiz.id} />
         <p className="mt-4 text-center text-xs text-parchment/50">
-          The crossword and your learning open after you submit the quiz.
+          Your learning, then the crossword, open after you submit the quiz.
         </p>
       </div>
     );
   }
 
-  // Quiz done: next the crossword, then the learning shared with the team.
-  const learningOpen = !quiz.hasCrossword || quiz.crosswordDone;
+  // Quiz done: next the learning shared with the team, then the crossword.
+  const crosswordOpen = quiz.learningDone;
   return (
     <div className="flex flex-col items-center text-center">
       <motion.div
@@ -517,24 +517,24 @@ function CheckpointBody({ quiz, placeName }: { quiz: JourneyQuiz; placeName: str
         &ldquo;The LORD is my strength and my song.&rdquo; &mdash; Exodus 15:2
       </p>
       <div className="mt-5 grid w-full gap-2">
+        <StepLink
+          href={`/quiz/${quiz.id}/learnings`}
+          done={quiz.learningDone}
+          locked={false}
+          label="Share your learning"
+          hint={quiz.learningDone ? 'Shared with your team' : 'Next step: write what God taught you, for your team'}
+          tone="fire"
+        />
         {quiz.hasCrossword && (
           <StepLink
             href={`/quiz/${quiz.id}/crossword`}
             done={quiz.crosswordDone}
-            locked={false}
+            locked={!crosswordOpen}
             label="Crossword"
-            hint={quiz.crosswordDone ? 'Submitted' : 'Next step: solve the crossword'}
+            hint={!crosswordOpen ? 'Opens after you share your learning' : quiz.crosswordDone ? 'Submitted' : 'Next step: solve the crossword'}
             tone="sea"
           />
         )}
-        <StepLink
-          href={`/quiz/${quiz.id}/learnings`}
-          done={quiz.learningDone}
-          locked={!learningOpen}
-          label="Share your learning"
-          hint={!learningOpen ? 'Opens after you submit the crossword' : quiz.learningDone ? 'Shared with your team' : 'Write what God taught you, for your team'}
-          tone="fire"
-        />
         <Link href={`/quiz/${quiz.id}`} className="mt-1 text-sm text-parchment/60 underline-offset-4 transition hover:text-parchment hover:underline">
           Look back at your answers
         </Link>

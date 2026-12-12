@@ -161,3 +161,80 @@ export function isValidPuzzle(value: unknown): value is PuzzleData {
   const p = value as PuzzleData;
   return !!p && Array.isArray(p.grid) && Array.isArray(p.across) && Array.isArray(p.down);
 }
+
+// ───────────── Playing and marking ─────────────
+
+/** A clue as members see it: where it starts and how long it is, never the answer. */
+export interface PublicClue {
+  number: number;
+  clue: string;
+  length: number;
+  row: number;
+  col: number;
+  direction: Direction;
+}
+
+/** The puzzle as sent to members' phones: which squares exist and the clues, with no letters. */
+export interface PublicPuzzle {
+  cells: boolean[][];
+  across: PublicClue[];
+  down: PublicClue[];
+}
+
+const publicClue = (c: CrosswordClue): PublicClue => ({
+  number: c.number,
+  clue: c.clue,
+  length: c.answer.length,
+  row: c.row,
+  col: c.col,
+  direction: c.direction,
+});
+
+export function publicPuzzle(puzzle: PuzzleData): PublicPuzzle {
+  return {
+    cells: puzzle.grid.map(row => row.map(letter => Boolean(letter))),
+    across: puzzle.across.map(publicClue),
+    down: puzzle.down.map(publicClue),
+  };
+}
+
+/** A member's letters, keyed "row-col". */
+export type CrosswordLetters = Record<string, string>;
+
+/** Keeps only single capital letters in squares the puzzle has. */
+export function cleanLetters(puzzle: PuzzleData, letters: unknown): CrosswordLetters {
+  const clean: CrosswordLetters = {};
+  if (!letters || typeof letters !== 'object') return clean;
+  for (const [k, v] of Object.entries(letters as Record<string, unknown>)) {
+    const m = /^(\d+)-(\d+)$/.exec(k);
+    const letter = String(v ?? '').toUpperCase();
+    if (!m || !/^[A-Z]$/.test(letter)) continue;
+    if (puzzle.grid[Number(m[1])]?.[Number(m[2])]) clean[k] = letter;
+  }
+  return clean;
+}
+
+/** True when every square of the puzzle holds the right letter. */
+export function crosswordAllCorrect(puzzle: PuzzleData, letters: CrosswordLetters): boolean {
+  return puzzle.grid.every((row, r) => row.every((letter, c) => !letter || letters[`${r}-${c}`] === letter));
+}
+
+/** True when every clue's squares spell its answer. Puzzles made by buildCrossword always do. */
+export function puzzleMatchesClues(puzzle: PuzzleData): boolean {
+  return [...puzzle.across, ...puzzle.down].every(clue =>
+    Array.from(clue.answer).every((ch, i) => {
+      const r = clue.direction === 'down' ? clue.row + i : clue.row;
+      const c = clue.direction === 'across' ? clue.col + i : clue.col;
+      return puzzle.grid[r]?.[c] === ch;
+    })
+  );
+}
+
+/** The sample crossword new databases start with, for Quiz 1. Every word interlocks. */
+export const SAMPLE_CROSSWORD: WordEntry[] = [
+  { clue: 'The mountain of God where Moses saw the burning bush', answer: 'HOREB' },
+  { clue: 'Moses\' brother who spoke for him', answer: 'AARON' },
+  { clue: 'The river that turned to blood', answer: 'NILE' },
+  { clue: 'God said "I ___ WHO I AM"', answer: 'AM' },
+  { clue: 'Moses\' sister who watched over him', answer: 'MIRIAM' },
+];

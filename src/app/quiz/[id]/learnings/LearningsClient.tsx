@@ -3,8 +3,9 @@
 import { saveLearning } from '@/lib/actions';
 import { motion } from 'framer-motion';
 import { LocalTime } from '@/components/LocalTime';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 interface Learning {
   id: number;
@@ -16,6 +17,9 @@ interface Learning {
 
 interface Props {
   quizId: number;
+  userId: number;
+  hasCrossword: boolean;
+  crosswordDone: boolean;
   teamName: string;
   teamColor: string;
   hasSubmitted: boolean;
@@ -34,9 +38,31 @@ function Seal({ color, letter, size = 44 }: { color: string; letter: string; siz
   );
 }
 
-export function LearningsClient({ quizId, teamName, teamColor, hasSubmitted, learnings }: Props) {
+export function LearningsClient({ quizId, userId, hasCrossword, crosswordDone, teamName, teamColor, hasSubmitted, learnings }: Props) {
   const router = useRouter();
   const [content, setContent] = useState('');
+  // The draft is kept on this phone or laptop as it is written and sent only when shared, so a
+  // reload or a closed tab loses nothing. There is no time limit.
+  const draftKey = `learning-draft:${quizId}:${userId}`;
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  useEffect(() => {
+    try {
+      if (hasSubmitted) localStorage.removeItem(draftKey);
+      else setContent(localStorage.getItem(draftKey) || '');
+    } catch {
+      // Private browsing: the draft just isn't kept.
+    }
+    setDraftLoaded(true);
+  }, [draftKey, hasSubmitted]);
+  useEffect(() => {
+    if (!draftLoaded || hasSubmitted) return;
+    try {
+      if (content) localStorage.setItem(draftKey, content);
+      else localStorage.removeItem(draftKey);
+    } catch {
+      // see above
+    }
+  }, [content, draftKey, draftLoaded, hasSubmitted]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -50,6 +76,11 @@ export function LearningsClient({ quizId, teamName, teamColor, hasSubmitted, lea
       setError(result.error);
       return;
     }
+    try {
+      localStorage.removeItem(draftKey);
+    } catch {
+      // nothing to clear
+    }
     setContent('');
     router.refresh();
   };
@@ -60,7 +91,8 @@ export function LearningsClient({ quizId, teamName, teamColor, hasSubmitted, lea
         <div className="scroll-sheet">
           <p className="text-center font-display text-2xl font-bold">What did God teach you?</p>
           <p className="mt-1 text-center text-sm italic opacity-70">
-            Write it down like a letter to your people. Only {teamName} will read it.
+            Write it down like a letter to your people. Only {teamName} will read it. Take your time: there is no time limit, and your draft is kept
+            on this device until you share it.
           </p>
           {error && <p className="mt-3 rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800">{error}</p>}
           <textarea
@@ -81,7 +113,12 @@ export function LearningsClient({ quizId, teamName, teamColor, hasSubmitted, lea
       ) : (
         <div className="surface flex items-center gap-4">
           <Seal color={teamColor} letter="✓" size={40} />
-          <p className="ink-muted">Your learning is sealed and shared with {teamName}. Thank you!</p>
+          <p className="ink-muted flex-1">Your learning is sealed and shared with {teamName}. Thank you!</p>
+          {hasCrossword && (
+            <Link href={`/quiz/${quizId}/crossword`} className="btn-sea shrink-0">
+              {crosswordDone ? 'Crossword ✓' : 'Next: the crossword →'}
+            </Link>
+          )}
         </div>
       )}
 

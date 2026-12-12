@@ -3,8 +3,9 @@ import { getSession } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { hasSubmittedQuiz } from '@/lib/progress';
-import { isValidPuzzle } from '@/lib/crossword';
+import { hasSharedLearning, hasSubmittedQuiz } from '@/lib/progress';
+import { cleanLetters, isValidPuzzle, publicPuzzle } from '@/lib/crossword';
+import { CROSSWORD_MARKS } from '@/lib/scoring';
 import { CrosswordClient } from './CrosswordClient';
 
 export const dynamic = 'force-dynamic';
@@ -16,43 +17,55 @@ export default async function CrosswordPage({ params }: { params: { id: string }
 
   const quizId = parseInt(params.id);
   const db = getDb();
-  const quiz = (await db.execute({ sql: 'SELECT title, passage_ref FROM quizzes WHERE id = ?', args: [quizId] })).rows[0];
+  const quiz = (await db.execute({ sql: 'SELECT title, passage_ref, marks_unlocked FROM quizzes WHERE id = ?', args: [quizId] })).rows[0];
   if (!quiz) redirect('/');
 
-  const quizDone = await hasSubmittedQuiz(user.id, quizId);
-  const puzzleRow = (await db.execute({ sql: 'SELECT puzzle_data FROM crossword_puzzles WHERE quiz_id = ?', args: [quizId] })).rows[0];
+  const [quizDone, learningDone, puzzleRow, progressRow] = await Promise.all([
+    hasSubmittedQuiz(user.id, quizId),
+    hasSharedLearning(user.id, quizId),
+    db.execute({ sql: 'SELECT puzzle_data FROM crossword_puzzles WHERE quiz_id = ?', args: [quizId] }).then(r => r.rows[0]),
+    db
+      .execute({ sql: 'SELECT progress_data, completed, submitted FROM crossword_progress WHERE user_id = ? AND quiz_id = ?', args: [user.id, quizId] })
+      .then(r => r.rows[0]),
+  ]);
   const puzzle = puzzleRow ? JSON.parse(String(puzzleRow.puzzle_data)) : null;
-  const progress = (
-    await db.execute({
-      sql: 'SELECT progress_data, completed, submitted FROM crossword_progress WHERE user_id = ? AND quiz_id = ?',
-      args: [user.id, quizId],
-    })
-  ).rows[0];
+  const submitted = Boolean(progressRow) && Number(progressRow.submitted) === 1;
+
+  let saved = {};
+  try {
+    saved = progressRow ? JSON.parse(String(progressRow.progress_data)) : {};
+  } catch {
+    saved = {};
+  }
 
   return (
     <main className="page">
       <PageHeader title={`Crossword · ${String(quiz.passage_ref)}`} subtitle={String(quiz.title)} user={user} />
       <section className="mx-auto max-w-4xl px-4 py-8">
-        {!quizDone ? (
+        {!quizDone || !learningDone ? (
           <div className="surface py-12 text-center">
             <p className="text-4xl">🔒</p>
-            <h2 className="ink mt-3 font-display text-2xl font-bold">The crossword opens after the quiz</h2>
-            <p className="ink-muted mt-2">Submit this checkpoint&apos;s quiz first, then come back to solve the crossword.</p>
-            <Link href={`/quiz/${quizId}`} className="btn-fire mt-6">Go to the quiz</Link>
+            <h2 className="ink mt-3 font-display text-2xl font-bold">The crossword opens after your learning</h2>
+            <p className="ink-muted mt-2">Submit this checkpoint&apos;s quiz, then share your learning with your team. After that, the crossword opens.</p>
+            <Link href={quizDone ? `/quiz/${quizId}/learnings` : `/quiz/${quizId}`} className="btn-fire mt-6">
+              {quizDone ? 'Share your learning' : 'Go to the quiz'}
+            </Link>
           </div>
         ) : !isValidPuzzle(puzzle) ? (
           <div className="surface py-12 text-center">
             <p className="text-4xl">🧩</p>
             <p className="ink mt-3 font-bold">There is no crossword for this checkpoint yet.</p>
-            <Link href={`/quiz/${quizId}/learnings`} className="btn-fire mt-6">Share your learning →</Link>
+            <Link href="/" className="btn-fire mt-6">Back to the map</Link>
           </div>
         ) : (
+          // Only the shape of the grid and the clues go to the phone: never the answers.
           <CrosswordClient
             quizId={quizId}
-            puzzleData={puzzle}
-            savedProgress={progress ? JSON.parse(String(progress.progress_data)) : {}}
-            isSubmitted={Boolean(progress) && Number(progress.submitted) === 1}
-            isCompleted={Boolean(progress) && Number(progress.completed) === 1}
+            userId={user.id}
+            puzzle={publicPuzzle(puzzle)}
+            locked={cleanLetters(puzzle, saved)}
+            isSubmitted={submitted}
+            marks={submitted && Number(quiz.marks_unlocked) === 1 ? (Number(progressRow.completed) === 1 ? CROSSWORD_MARKS : 0) : null}
           />
         )}
       </section>

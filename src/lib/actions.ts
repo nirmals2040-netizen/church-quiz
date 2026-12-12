@@ -5,11 +5,11 @@ import { createToken, getSession, SessionUser, TeamRole } from '@/lib/auth';
 import { cookies } from 'next/headers';
 import bcrypt from 'bcryptjs';
 import { revalidatePath } from 'next/cache';
-import { overtimePenalty } from '@/lib/scoring';
+import { normalizeBlank, overtimePenalty, QUIZ_SECONDS, QuestionKind } from '@/lib/scoring';
 import { loadMarkableQuestions, markAnswers, rescoreQuiz } from '@/lib/rescore';
 import { notifyAdmin, siteUrl } from '@/lib/notify';
-import { buildCrossword, WordEntry } from '@/lib/crossword';
-import { hasSubmittedQuiz, learningUnlocked } from '@/lib/progress';
+import { buildCrossword, cleanLetters, crosswordAllCorrect, isValidPuzzle, PuzzleData, WordEntry } from '@/lib/crossword';
+import { crosswordUnlocked, hasSubmittedQuiz, learningUnlocked } from '@/lib/progress';
 import { setSetting } from '@/lib/settings';
 
 type Result = { error?: string; success?: boolean };
@@ -190,11 +190,42 @@ export async function logoutUser() {
 
 // ───────────── Quiz, crossword, learnings ─────────────
 
-export async function submitQuiz(quizId: number, answers: Record<number, number[]>): Promise<Result> {
+/** Starts a member's 5 minutes. Questions are shown only after this. Starting again changes nothing. */
+export async function startQuiz(quizId: number): Promise<Result> {
+  const user = await session();
+  if (!user) return { error: 'You must be logged in' };
+  const db = getDb();
+  const quiz = await db.execute({ sql: 'SELECT is_unlocked FROM quizzes WHERE id = ?', args: [quizId] });
+  if (quiz.rows.length === 0 || Number(quiz.rows[0].is_unlocked) !== 1) return { error: 'This quiz is sealed' };
+  await db.execute({
+    sql: 'INSERT INTO quiz_attempts (user_id, quiz_id, deadline_at) VALUES (?, ?, ?) ON CONFLICT(user_id, quiz_id) DO NOTHING',
+    args: [user.id, quizId, Date.now() + QUIZ_SECONDS * 1000],
+  });
+  return { success: true };
+}
+
+/** Keeps only well-formed answers: a list of option numbers, or typed words (at most 200 characters). */
+function cleanAnswers(answers: unknown): Record<string, number[] | string> {
+  const clean: Record<string, number[] | string> = {};
+  if (!answers || typeof answers !== 'object') return clean;
+  for (const [id, value] of Object.entries(answers as Record<string, unknown>)) {
+    if (!/^\d+$/.test(id)) continue;
+    if (typeof value === 'string') {
+      if (normalizeBlank(value)) clean[id] = value.trim().slice(0, 200);
+    } else if (Array.isArray(value)) {
+      const picks = Array.from(new Set(value.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n < 10))).sort((a, b) => a - b);
+      if (picks.length) clean[id] = picks;
+    }
+  }
+  return clean;
+}
+
+export async function submitQuiz(quizId: number, givenAnswers: Record<number, number[] | string>): Promise<Result> {
   const user = await session();
   if (!user) return { error: 'You must be logged in' };
   const db = getDb();
   const submittedAt = Date.now();
+  const answers = cleanAnswers(givenAnswers);
 
   const quiz = await db.execute({ sql: 'SELECT is_unlocked FROM quizzes WHERE id = ?', args: [quizId] });
   if (quiz.rows.length === 0 || Number(quiz.rows[0].is_unlocked) !== 1) return { error: 'This quiz is sealed' };
@@ -209,7 +240,8 @@ export async function submitQuiz(quizId: number, answers: Record<number, number[
     sql: 'SELECT deadline_at FROM quiz_attempts WHERE user_id = ? AND quiz_id = ?',
     args: [user.id, quizId],
   });
-  const deadline = attempt.rows.length ? Number(attempt.rows[0].deadline_at) : submittedAt;
+  if (attempt.rows.length === 0) return { error: 'Press Start quiz first' };
+  const deadline = Number(attempt.rows[0].deadline_at);
 
   const raw = markAnswers(await loadMarkableQuestions(db, quizId), answers);
   const penalty = overtimePenalty(deadline, submittedAt);
@@ -224,22 +256,61 @@ export async function submitQuiz(quizId: number, answers: Record<number, number[
   return { success: true };
 }
 
-export async function saveCrosswordProgress(quizId: number, progressData: string, completed: boolean, submitted = false): Promise<Result> {
+async function crosswordFor(quizId: number): Promise<PuzzleData | null> {
+  const row = (await getDb().execute({ sql: 'SELECT puzzle_data FROM crossword_puzzles WHERE quiz_id = ?', args: [quizId] })).rows[0];
+  const puzzle = row ? JSON.parse(String(row.puzzle_data)) : null;
+  return isValidPuzzle(puzzle) ? puzzle : null;
+}
+
+/**
+ * Saves a member's crossword letters. Letters saved before are locked: they are kept as they were,
+ * whatever the phone sends. With submit, the crossword is marked and closed for good.
+ */
+async function storeCrossword(quizId: number, letters: unknown, submit: boolean): Promise<Result> {
   const user = await session();
   if (!user) return { error: 'You must be logged in' };
-  if (!(await hasSubmittedQuiz(user.id, quizId))) return { error: 'Submit the quiz first' };
+  if (!(await crosswordUnlocked(user.id, quizId))) return { error: 'Share your learning first' };
+  const puzzle = await crosswordFor(quizId);
+  if (!puzzle) return { error: 'There is no crossword for this checkpoint' };
 
-  await getDb().execute({
+  const db = getDb();
+  const saved = (
+    await db.execute({ sql: 'SELECT progress_data, submitted FROM crossword_progress WHERE user_id = ? AND quiz_id = ?', args: [user.id, quizId] })
+  ).rows[0];
+  if (saved && Number(saved.submitted) === 1) return { error: 'You have already submitted this crossword' };
+
+  let locked = {};
+  try {
+    locked = saved ? JSON.parse(String(saved.progress_data)) : {};
+  } catch {
+    locked = {};
+  }
+  const merged = { ...cleanLetters(puzzle, letters), ...cleanLetters(puzzle, locked) };
+  const completed = submit && crosswordAllCorrect(puzzle, merged);
+
+  await db.execute({
     sql: `INSERT INTO crossword_progress (user_id, quiz_id, completed, submitted, progress_data) VALUES (?, ?, ?, ?, ?)
           ON CONFLICT(user_id, quiz_id) DO UPDATE SET
-            progress_data = CASE WHEN submitted = 1 THEN progress_data ELSE excluded.progress_data END,
-            completed = CASE WHEN submitted = 1 THEN completed ELSE excluded.completed END,
-            submitted = CASE WHEN submitted = 1 OR excluded.submitted = 1 THEN 1 ELSE 0 END,
+            progress_data = excluded.progress_data, completed = excluded.completed, submitted = excluded.submitted,
             updated_at = CURRENT_TIMESTAMP`,
-    args: [user.id, quizId, completed ? 1 : 0, submitted ? 1 : 0, progressData],
+    args: [user.id, quizId, completed ? 1 : 0, submit ? 1 : 0, JSON.stringify(merged)],
   });
-  if (submitted) revalidatePath(`/quiz/${quizId}/learnings`);
+  revalidatePath(`/quiz/${quizId}/crossword`);
+  if (submit) {
+    revalidatePath('/');
+    revalidatePath('/leaderboard');
+  }
   return { success: true };
+}
+
+/** Save: stores the letters typed so far and locks them, so the member can leave and come back. */
+export async function saveCrossword(quizId: number, letters: Record<string, string>): Promise<Result> {
+  return storeCrossword(quizId, letters, false);
+}
+
+/** Submit: marks the crossword (10 if every square is right, otherwise 0) and closes it. */
+export async function submitCrossword(quizId: number, letters: Record<string, string>): Promise<Result> {
+  return storeCrossword(quizId, letters, true);
 }
 
 export async function saveLearning(quizId: number, content: string): Promise<Result> {
@@ -248,7 +319,7 @@ export async function saveLearning(quizId: number, content: string): Promise<Res
   const text = content.trim();
   if (!text) return { error: 'Your learning cannot be empty' };
   if (text.length > 4000) return { error: 'Please keep your learning under 4000 characters' };
-  if (!(await learningUnlocked(user.id, quizId))) return { error: 'Finish the quiz and the crossword first' };
+  if (!(await learningUnlocked(user.id, quizId))) return { error: 'Submit the quiz first' };
 
   const db = getDb();
   const existing = await db.execute({ sql: 'SELECT id FROM learnings WHERE user_id = ? AND quiz_id = ?', args: [user.id, quizId] });
@@ -256,6 +327,8 @@ export async function saveLearning(quizId: number, content: string): Promise<Res
 
   await db.execute({ sql: 'INSERT INTO learnings (user_id, quiz_id, content) VALUES (?, ?, ?)', args: [user.id, quizId, text] });
   revalidatePath(`/quiz/${quizId}/learnings`);
+  revalidatePath(`/quiz/${quizId}/crossword`);
+  revalidatePath('/');
   return { success: true };
 }
 
@@ -272,24 +345,58 @@ export async function adminSetQuizFlag(quizId: number, flag: keyof typeof QUIZ_F
   return { success: true };
 }
 
-function validateQuestion(questionText: string, options: string[], correctOptions: number[]) {
-  const clean = options.map(o => o.trim());
-  if (!questionText.trim()) return 'Write the question';
-  if (clean.length < 2 || clean.some(o => !o)) return 'Fill in at least two options and leave no option blank';
-  if (correctOptions.length === 0) return 'Tick at least one correct option';
-  if (correctOptions.some(i => i < 0 || i >= clean.length)) return 'A correct option is out of range';
-  return null;
+/** A question as the admin editor sends it. */
+export interface QuestionInput {
+  kind: QuestionKind;
+  text: string;
+  /** Multiple choice: the options. */
+  options: string[];
+  /** Multiple choice: the accepted answers, each a set of option numbers. */
+  sets: number[][];
+  /** Fill in the blank: the accepted answers. */
+  accepted: string[];
 }
 
-export async function adminAddQuestion(quizId: number, questionText: string, options: string[], correctOptions: number[]): Promise<RescoreResult> {
+/** Checks a question and returns what to store, or the problem to show the admin. */
+function prepareQuestion(q: QuestionInput): { error: string } | { kind: QuestionKind; text: string; options: string; correct: string } {
+  const text = String(q.text || '').trim();
+  if (!text) return { error: 'Write the question' };
+  if (q.kind === 'blank') {
+    const seen = new Set<string>();
+    const accepted = (q.accepted || []).map(a => String(a).trim().replace(/\s+/g, ' ')).filter(a => {
+      const k = normalizeBlank(a);
+      if (!k || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+    if (accepted.length === 0) return { error: 'Add at least one accepted answer' };
+    return { kind: 'blank', text, options: '[]', correct: JSON.stringify(accepted) };
+  }
+  const options = (q.options || []).map(o => String(o).trim());
+  if (options.length < 2 || options.some(o => !o)) return { error: 'Fill in at least two options and leave no option blank' };
+  const seen = new Set<string>();
+  const sets = (q.sets || [])
+    .map(set => Array.from(new Set(set.map(Number))).sort((a, b) => a - b))
+    .filter(set => {
+      const k = set.join(',');
+      if (set.length === 0 || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  if (sets.length === 0) return { error: 'Add at least one accepted answer' };
+  if (sets.some(set => set.some(i => !Number.isInteger(i) || i < 0 || i >= options.length))) return { error: 'An accepted answer uses an option that no longer exists' };
+  return { kind: 'mcq', text, options: JSON.stringify(options), correct: JSON.stringify(sets) };
+}
+
+export async function adminAddQuestion(quizId: number, question: QuestionInput): Promise<RescoreResult> {
   if (!(await admin())) return { error: 'Admin access required' };
-  const problem = validateQuestion(questionText, options, correctOptions);
-  if (problem) return { error: problem };
+  const q = prepareQuestion(question);
+  if ('error' in q) return q;
   const db = getDb();
   const maxOrder = await db.execute({ sql: 'SELECT MAX(sort_order) AS m FROM questions WHERE quiz_id = ?', args: [quizId] });
   await db.execute({
-    sql: 'INSERT INTO questions (quiz_id, question_text, options, correct_options, sort_order) VALUES (?, ?, ?, ?, ?)',
-    args: [quizId, questionText.trim(), JSON.stringify(options.map(o => o.trim())), JSON.stringify([...correctOptions].sort()), Number(maxOrder.rows[0].m || 0) + 1],
+    sql: 'INSERT INTO questions (quiz_id, kind, question_text, options, correct_options, sort_order) VALUES (?, ?, ?, ?, ?, ?)',
+    args: [quizId, q.kind, q.text, q.options, q.correct, Number(maxOrder.rows[0].m || 0) + 1],
   });
   return afterQuestionChange(quizId);
 }
@@ -308,15 +415,15 @@ async function quizOfQuestion(questionId: number): Promise<number | null> {
   return row.rows.length ? Number(row.rows[0].quiz_id) : null;
 }
 
-export async function adminUpdateQuestion(questionId: number, questionText: string, options: string[], correctOptions: number[]): Promise<RescoreResult> {
+export async function adminUpdateQuestion(questionId: number, question: QuestionInput): Promise<RescoreResult> {
   if (!(await admin())) return { error: 'Admin access required' };
-  const problem = validateQuestion(questionText, options, correctOptions);
-  if (problem) return { error: problem };
+  const q = prepareQuestion(question);
+  if ('error' in q) return q;
   const quizId = await quizOfQuestion(questionId);
   if (quizId === null) return { error: 'That question no longer exists' };
   await getDb().execute({
-    sql: 'UPDATE questions SET question_text = ?, options = ?, correct_options = ? WHERE id = ?',
-    args: [questionText.trim(), JSON.stringify(options.map(o => o.trim())), JSON.stringify([...correctOptions].sort()), questionId],
+    sql: 'UPDATE questions SET kind = ?, question_text = ?, options = ?, correct_options = ? WHERE id = ?',
+    args: [q.kind, q.text, q.options, q.correct, questionId],
   });
   return afterQuestionChange(quizId);
 }
@@ -338,8 +445,24 @@ export async function adminSaveCrossword(quizId: number, entries: WordEntry[]): 
           ON CONFLICT(quiz_id) DO UPDATE SET puzzle_data = excluded.puzzle_data`,
     args: [quizId, JSON.stringify(puzzle)],
   });
-  revalidatePath('/admin');
-  revalidatePath(`/quiz/${quizId}/crossword`);
+  // Re-mark crosswords already submitted against the new words.
+  const db = getDb();
+  const done = await db.execute({ sql: 'SELECT id, progress_data FROM crossword_progress WHERE quiz_id = ? AND submitted = 1', args: [quizId] });
+  if (done.rows.length) {
+    await db.batch(
+      done.rows.map(row => {
+        let letters = {};
+        try {
+          letters = JSON.parse(String(row.progress_data));
+        } catch {
+          letters = {};
+        }
+        return { sql: 'UPDATE crossword_progress SET completed = ? WHERE id = ?', args: [crosswordAllCorrect(puzzle, cleanLetters(puzzle, letters)) ? 1 : 0, Number(row.id)] };
+      }),
+      'write'
+    );
+  }
+  revalidatePath('/', 'layout');
   return { success: true, unplaced };
 }
 

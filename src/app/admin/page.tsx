@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { getStandings } from '@/lib/standings';
 import { getSetting } from '@/lib/settings';
 import { isValidPuzzle, PuzzleData } from '@/lib/crossword';
+import { CROSSWORD_MARKS, parseBlankAnswers, parseMcqSets } from '@/lib/scoring';
 import { AdminClient, AdminQuiz, AdminTeam, AdminUser } from './AdminClient';
 
 export const dynamic = 'force-dynamic';
@@ -17,11 +18,12 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
   const db = getDb();
   const [quizzes, questions, puzzles, users, teamCounts, standings] = await Promise.all([
     db.execute('SELECT * FROM quizzes ORDER BY sort_order'),
-    db.execute('SELECT id, quiz_id, question_text, options, correct_options FROM questions ORDER BY quiz_id, sort_order'),
+    db.execute('SELECT id, quiz_id, kind, question_text, options, correct_options FROM questions ORDER BY quiz_id, sort_order'),
     db.execute('SELECT quiz_id, puzzle_data FROM crossword_puzzles'),
     db.execute(`SELECT u.id, u.name, u.username, u.team_id, u.is_admin, u.team_role, u.is_approved, u.created_at, u.reset_requested_at, t.name AS team_name,
                   (SELECT COUNT(*) FROM quiz_submissions WHERE user_id = u.id) AS quiz_count,
-                  (SELECT COALESCE(SUM(score), 0) FROM quiz_submissions WHERE user_id = u.id) AS total_score
+                  (SELECT COALESCE(SUM(score), 0) FROM quiz_submissions WHERE user_id = u.id)
+                    + (SELECT COALESCE(SUM(CASE WHEN submitted = 1 AND completed = 1 THEN ${CROSSWORD_MARKS} ELSE 0 END), 0) FROM crossword_progress WHERE user_id = u.id) AS total_score
                 FROM users u JOIN teams t ON t.id = u.team_id
                 ORDER BY u.is_approved, t.id, u.name`),
     db.execute('SELECT team_id, COUNT(*) AS n FROM users GROUP BY team_id'),
@@ -44,12 +46,18 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
     crossword: puzzleOf.get(Number(q.id)) || null,
     questions: questions.rows
       .filter(row => Number(row.quiz_id) === Number(q.id))
-      .map(row => ({
-        id: Number(row.id),
-        text: String(row.question_text),
-        options: JSON.parse(String(row.options)) as string[],
-        correct: JSON.parse(String(row.correct_options)) as number[],
-      })),
+      .map(row => {
+        const blank = String(row.kind) === 'blank';
+        const correct = JSON.parse(String(row.correct_options));
+        return {
+          id: Number(row.id),
+          kind: blank ? ('blank' as const) : ('mcq' as const),
+          text: String(row.question_text),
+          options: blank ? [] : (JSON.parse(String(row.options)) as string[]),
+          sets: blank ? [] : parseMcqSets(correct),
+          accepted: blank ? parseBlankAnswers(correct) : [],
+        };
+      }),
   }));
 
   const adminUsers: AdminUser[] = users.rows.map(u => ({

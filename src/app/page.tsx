@@ -2,6 +2,7 @@ import { getDb, initDb } from '@/lib/db';
 import { canSeeTeamProgress, getSession } from '@/lib/auth';
 import { formatScore, getStandings } from '@/lib/standings';
 import { getSetting } from '@/lib/settings';
+import { CROSSWORD_MARKS } from '@/lib/scoring';
 import { GearIcon, PeopleIcon, TrophyIcon } from '@/components/ui/icons';
 import Link from 'next/link';
 import { LogoutButton } from '@/components/LogoutButton';
@@ -81,7 +82,7 @@ export default async function HomePage() {
   const [quizzes, submissions, crosswords, puzzles, learnings, standings, pending, scoresShown] = await Promise.all([
     db.execute('SELECT id, title, passage_ref, is_unlocked, marks_unlocked FROM quizzes ORDER BY sort_order'),
     db.execute({ sql: 'SELECT quiz_id, score FROM quiz_submissions WHERE user_id = ?', args: [session.id] }),
-    db.execute({ sql: 'SELECT quiz_id FROM crossword_progress WHERE user_id = ? AND submitted = 1', args: [session.id] }),
+    db.execute({ sql: 'SELECT quiz_id, completed FROM crossword_progress WHERE user_id = ? AND submitted = 1', args: [session.id] }),
     db.execute('SELECT quiz_id FROM crossword_puzzles'),
     db.execute({ sql: 'SELECT quiz_id FROM learnings WHERE user_id = ?', args: [session.id] }),
     getStandings(db),
@@ -108,8 +109,12 @@ export default async function HomePage() {
       passageRef: String(quiz.passage_ref),
       isUnlocked: Number(quiz.is_unlocked) === 1,
       isSubmitted: Boolean(submission),
-      // Marks stay hidden until the admin reveals them for this quiz.
-      score: submission && marksUnlocked ? Number(submission.score) : undefined,
+      // Marks stay hidden until the admin reveals them for this quiz. The crossword's 10 is added in.
+      score:
+        submission && marksUnlocked
+          ? Number(submission.score) +
+            (crosswords.rows.some(r => Number(r.quiz_id) === id && Number(r.completed) === 1) ? CROSSWORD_MARKS : 0)
+          : undefined,
       marksUnlocked,
       hasCrossword: hasPuzzle.has(id),
       crosswordDone: crosswordDone.has(id),
