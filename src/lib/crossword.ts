@@ -253,3 +253,33 @@ export const QUIZ3_CROSSWORD: WordEntry[] = [
   { answer: 'LAMB', clue: 'Each household took one, without blemish, on the tenth day (Exodus 12:3-5)' },
   { answer: 'HAIL', clue: 'The seventh plague, with fire running along the ground (Exodus 9:23)' },
 ];
+
+/** A crossword for Quiz 4 (Exodus 13-16). */
+export const QUIZ4_CROSSWORD: WordEntry[] = [
+  { answer: 'CORIANDER', clue: 'Manna was like ___ seed, white (Exodus 16:31)' },
+  { answer: 'CHARIOTS', clue: 'Pharaoh took six hundred chosen ___ to pursue Israel (Exodus 14:7)' },
+  { answer: 'SABBATH', clue: 'No manna fell on the seventh day, a ___ to the LORD (Exodus 16:25-26)' },
+  { answer: 'PILLAR', clue: 'A ___ of cloud by day and of fire by night (Exodus 13:21)' },
+  { answer: 'JOSEPH', clue: 'Moses took the bones of ___ with him (Exodus 13:19)' },
+  { answer: 'MIRIAM', clue: 'The prophetess who took a tambourine and led the women in song (Exodus 15:20)' },
+  { answer: 'MARAH', clue: 'Place where the water was too bitter to drink (Exodus 15:23)' },
+  { answer: 'MANNA', clue: 'Bread from heaven that Israel gathered each morning (Exodus 16:31)' },
+  { answer: 'ELIM', clue: 'Camp with twelve springs and seventy palm trees (Exodus 15:27)' },
+  { answer: 'OMER', clue: 'Measure of manna to gather for each person (Exodus 16:16)' },
+];
+
+/** A crossword for Quiz 5 (Exodus 17-20). */
+export const QUIZ5_CROSSWORD: WordEntry[] = [
+  { answer: 'ZIPPORAH', clue: 'Moses\' wife, brought back to him by her father (Exodus 18:2)' },
+  { answer: 'TRUMPET', clue: 'A very loud ___ blast came from the thick cloud on the mountain (Exodus 19:16)' },
+  { answer: 'GERSHOM', clue: 'Moses\' son, named because "I have been a sojourner in a foreign land" (Exodus 18:3)' },
+  { answer: 'MERIBAH', clue: 'Massah and ___, where Israel tested the LORD (Exodus 17:7)' },
+  { answer: 'AMALEK', clue: 'Came and fought with Israel at Rephidim (Exodus 17:8)' },
+  { answer: 'JOSHUA', clue: 'Chose men and fought the battle while Moses stood on the hill (Exodus 17:9-10)' },
+  { answer: 'JETHRO', clue: 'Priest of Midian, Moses\' father-in-law, who advised him to appoint judges (Exodus 18:1, 18:21)' },
+  { answer: 'EAGLES', clue: '"I bore you on ___\' wings and brought you to myself" (Exodus 19:4)' },
+  { answer: 'SINAI', clue: 'The mountain where the LORD came down in fire (Exodus 19:18)' },
+  { answer: 'COVET', clue: 'The tenth commandment: you shall not ___ (Exodus 20:17)' },
+  { answer: 'ROCK', clue: 'Moses struck it at Horeb and water came out (Exodus 17:6)' },
+  { answer: 'HUR', clue: 'He and Aaron held up Moses\' hands (Exodus 17:12)' },
+];
