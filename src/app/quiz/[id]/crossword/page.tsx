@@ -63,7 +63,7 @@ export default async function CrosswordPage({ params }: { params: { id: string }
             quizId={quizId}
             userId={user.id}
             puzzle={publicPuzzle(puzzle)}
-            locked={cleanLetters(puzzle, saved)}
+            saved={cleanLetters(puzzle, saved)}
             isSubmitted={submitted}
             marks={submitted && Number(quiz.marks_unlocked) === 1 ? (Number(progressRow.completed) === 1 ? CROSSWORD_MARKS : 0) : null}
           />
