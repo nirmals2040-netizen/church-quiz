@@ -141,7 +141,7 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
                 <b className="ink">{complete}</b> of {memberCount} completed
               </p>
               <p className="ink-soft text-xs">
-                Questions: {mcqDone} of {memberCount}
+                MCQ: {mcqDone} of {memberCount}
                 {crosswordDone !== null && <> · Crossword: {crosswordDone} of {memberCount}</>}
               </p>
               {s ? (
@@ -153,7 +153,7 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
                 </dl>
               ) : (
                 <p className="ink-soft mt-3 text-xs italic">
-                  {mcqDone === 0 ? 'No one has answered the questions yet.' : 'Scores will appear here later.'}
+                  {mcqDone === 0 ? 'No one has done the MCQ yet.' : 'Scores will appear here later.'}
                 </p>
               )}
             </div>
@@ -194,11 +194,11 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
                         <td key={Number(q.id)} className="px-3 py-3 text-center">
                           <div className="flex flex-col items-center gap-1">
                             {score === undefined ? (
-                              <span className="chip-stone">Questions: not yet</span>
+                              <span className="chip-stone">MCQ: not yet</span>
                             ) : revealed(q) ? (
-                              <span className={score >= 0 ? 'chip-green' : 'chip-red'}>Questions ✓ {score}</span>
+                              <span className={score >= 0 ? 'chip-green' : 'chip-red'}>MCQ ✓ {score}</span>
                             ) : (
-                              <span className="chip-green">Questions ✓</span>
+                              <span className="chip-green">MCQ ✓</span>
                             )}
                             {hasCrossword.has(Number(q.id)) &&
                               (crossword === undefined ? (
