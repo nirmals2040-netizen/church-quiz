@@ -1,20 +1,74 @@
 /*
- * JEE Advanced style marking for questions that may have several correct options:
- *   all correct options chosen, nothing wrong   +4
- *   some correct options chosen, nothing wrong  +1 for each one chosen
- *   any wrong option chosen                     -1
- *   nothing chosen                               0
+ * Marking. Every question is all or nothing:
+ *   a right answer       +4
+ *   a wrong answer       -1
+ *   left blank            0
+ *
+ * Multiple choice: the admin lists the accepted answers, each a set of options, e.g. "A and C" or
+ * "D". A pick is right when it is exactly one of those sets, or several of them together (so with
+ * "A and C" or "D" accepted, A+C, D and A+C+D are all right; A alone, C alone or A+D are wrong).
+ *
+ * Fill in the blank: the admin lists the accepted answers. Capitals and extra spaces don't matter;
+ * spelling must be exact.
+ *
  * Each quiz allows 5 minutes; after that, 1 mark is taken off for every started minute over.
+ * A crossword is worth 10 marks if every square is right, otherwise 0.
  */
 
 export const QUIZ_SECONDS = 5 * 60;
 export const FULL_MARKS = 4;
+export const WRONG_MARKS = -1;
+export const CROSSWORD_MARKS = 10;
 
-export function scoreQuestion(correct: number[], chosen: number[]): number {
+export type QuestionKind = 'mcq' | 'blank';
+
+/** A question's answer key, ready for marking. */
+export type AnswerKey = { kind: 'mcq'; sets: number[][]; optionCount: number } | { kind: 'blank'; accepted: string[] };
+
+/** One member's answer to one question: the options picked, or the words typed. */
+export type GivenAnswer = number[] | string;
+
+/**
+ * Reads the stored correct_options. Multiple choice is stored as a list of accepted sets
+ * ([[0,2],[3]]); questions saved by earlier versions hold one flat set ([0,2]).
+ */
+export function parseMcqSets(raw: unknown): number[][] {
+  if (!Array.isArray(raw)) return [];
+  const sets = raw.length > 0 && raw.every(x => typeof x === 'number') ? [raw as number[]] : (raw as unknown[]);
+  return sets
+    .filter((s): s is number[] => Array.isArray(s))
+    .map(s => Array.from(new Set(s.map(Number).filter(Number.isInteger))).sort((a, b) => a - b))
+    .filter(s => s.length > 0);
+}
+
+export function parseBlankAnswers(raw: unknown): string[] {
+  return Array.isArray(raw) ? raw.map(a => String(a)).filter(a => normalizeBlank(a) !== '') : [];
+}
+
+export const normalizeBlank = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** +4 when the pick is one accepted set or several together, -1 otherwise, 0 when nothing is picked. */
+export function scoreMcq(sets: number[][], chosen: number[]): number {
   const picked = Array.from(new Set(chosen));
   if (picked.length === 0) return 0;
-  if (picked.some(option => !correct.includes(option))) return -1;
-  return picked.length === correct.length ? FULL_MARKS : picked.length;
+  // Every accepted set the member fully picked; together they must make up the whole pick.
+  const covered = new Set<number>();
+  for (const set of sets) if (set.every(o => picked.includes(o))) set.forEach(o => covered.add(o));
+  return covered.size > 0 && picked.every(o => covered.has(o)) ? FULL_MARKS : WRONG_MARKS;
+}
+
+export function scoreBlank(accepted: string[], typed: string): number {
+  const given = normalizeBlank(typed);
+  if (!given) return 0;
+  return accepted.some(a => normalizeBlank(a) === given) ? FULL_MARKS : WRONG_MARKS;
+}
+
+export function scoreAnswer(key: AnswerKey, given: unknown): number {
+  if (key.kind === 'blank') return scoreBlank(key.accepted, typeof given === 'string' ? given : '');
+  const list = Array.isArray(given) ? given : given === undefined || given === null || given === '' ? [] : [given];
+  // A pick of an option that has since been removed no longer counts.
+  const chosen = list.map(Number).filter(o => Number.isInteger(o) && o >= 0 && o < key.optionCount);
+  return scoreMcq(key.sets, chosen);
 }
 
 /** Marks lost for finishing late: 1 per started minute past the deadline. */

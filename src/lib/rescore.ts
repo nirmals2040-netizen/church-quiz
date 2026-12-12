@@ -1,32 +1,26 @@
 import type { Client } from '@libsql/client';
-import { scoreQuestion } from './scoring';
+import { AnswerKey, parseBlankAnswers, parseMcqSets, scoreAnswer } from './scoring';
 
 export interface MarkableQuestion {
   id: number;
-  correct: number[];
-  optionCount: number;
+  key: AnswerKey;
+}
+
+/** Turns a stored question row into its answer key. */
+export function answerKeyOf(row: Record<string, unknown>): AnswerKey {
+  const correct = JSON.parse(String(row.correct_options));
+  if (String(row.kind || 'mcq') === 'blank') return { kind: 'blank', accepted: parseBlankAnswers(correct) };
+  return { kind: 'mcq', sets: parseMcqSets(correct), optionCount: (JSON.parse(String(row.options)) as string[]).length };
 }
 
 export async function loadMarkableQuestions(db: Client, quizId: number): Promise<MarkableQuestion[]> {
-  const rows = await db.execute({ sql: 'SELECT id, options, correct_options FROM questions WHERE quiz_id = ?', args: [quizId] });
-  return rows.rows.map(q => ({
-    id: Number(q.id),
-    correct: (JSON.parse(String(q.correct_options)) as number[]).map(Number),
-    optionCount: (JSON.parse(String(q.options)) as string[]).length,
-  }));
+  const rows = await db.execute({ sql: 'SELECT id, kind, options, correct_options FROM questions WHERE quiz_id = ?', args: [quizId] });
+  return rows.rows.map(q => ({ id: Number(q.id), key: answerKeyOf(q) }));
 }
 
-/** Marks a set of picks ({ questionId: [optionIndex, …] }) against the quiz's current answer key. */
+/** Marks a set of answers ({ questionId: [optionIndex, …] or "typed words" }) against the current key. */
 export function markAnswers(questions: MarkableQuestion[], answers: Record<string, unknown>): number {
-  let raw = 0;
-  for (const q of questions) {
-    const picked = answers[q.id];
-    const list = Array.isArray(picked) ? picked : picked === undefined || picked === null ? [] : [picked];
-    // A pick of an option that has since been removed no longer counts.
-    const chosen = list.map(Number).filter(o => Number.isInteger(o) && o >= 0 && o < q.optionCount);
-    raw += scoreQuestion(q.correct, chosen);
-  }
-  return raw;
+  return questions.reduce((total, q) => total + scoreAnswer(q.key, answers[q.id]), 0);
 }
 
 /**

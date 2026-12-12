@@ -19,7 +19,7 @@ export default async function LearningsPage({ params }: { params: { id: string }
   if (!quiz) redirect('/');
 
   const unlocked = await learningUnlocked(user.id, quizId);
-  const [learnings, team] = await Promise.all([
+  const [learnings, team, puzzle, crossword] = await Promise.all([
     unlocked
       ? db.execute({
           // Only the writer's own team ever sees these.
@@ -31,6 +31,8 @@ export default async function LearningsPage({ params }: { params: { id: string }
         })
       : null,
     db.execute({ sql: 'SELECT color FROM teams WHERE id = ?', args: [user.team_id] }),
+    db.execute({ sql: 'SELECT 1 FROM crossword_puzzles WHERE quiz_id = ?', args: [quizId] }),
+    db.execute({ sql: 'SELECT submitted FROM crossword_progress WHERE user_id = ? AND quiz_id = ?', args: [user.id, quizId] }),
   ]);
 
   return (
@@ -41,15 +43,17 @@ export default async function LearningsPage({ params }: { params: { id: string }
           <div className="surface py-12 text-center">
             <p className="text-4xl">🔒</p>
             <h2 className="ink mt-3 font-display text-2xl font-bold">Not yet</h2>
-            <p className="ink-muted mt-2">Submit the quiz and then the crossword. After that you can write your learning and read your team&apos;s.</p>
+            <p className="ink-muted mt-2">Submit the quiz first. After that you can write your learning and read your team&apos;s.</p>
             <div className="mt-6 flex justify-center gap-3">
-              <Link href={`/quiz/${quizId}`} className="btn-fire">Quiz</Link>
-              <Link href={`/quiz/${quizId}/crossword`} className="btn-sea">Crossword</Link>
+              <Link href={`/quiz/${quizId}`} className="btn-fire">Go to the quiz</Link>
             </div>
           </div>
         ) : (
           <LearningsClient
             quizId={quizId}
+            userId={user.id}
+            hasCrossword={puzzle.rows.length > 0}
+            crosswordDone={crossword.rows.length > 0 && Number(crossword.rows[0].submitted) === 1}
             teamName={user.team_name}
             teamColor={String(team.rows[0]?.color || '#8e1b14')}
             hasSubmitted={learnings!.rows.some(l => Number(l.user_id) === user.id)}

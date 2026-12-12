@@ -2,8 +2,8 @@ import { getDb, initDb } from '@/lib/db';
 import { getSession } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { QUIZ_SECONDS } from '@/lib/scoring';
-import { QuizPageClient } from './QuizPageClient';
+import { answerKeyOf } from '@/lib/rescore';
+import { QuizPageClient, StartQuiz } from './QuizPageClient';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,31 +29,24 @@ export default async function QuizPage({ params }: { params: { id: string } }) {
   if (Number(quiz.is_unlocked) !== 1 && !submission) redirect('/');
 
   const questionResult = await db.execute({
-    sql: 'SELECT id, question_text, options, correct_options FROM questions WHERE quiz_id = ? ORDER BY sort_order',
+    sql: 'SELECT id, kind, question_text, options, correct_options FROM questions WHERE quiz_id = ? ORDER BY sort_order, id',
     args: [quizId],
   });
 
   const answersUnlocked = Number(quiz.answers_unlocked) === 1;
   const marksUnlocked = Number(quiz.marks_unlocked) === 1;
 
-  // The clock starts the first time the quiz is opened and is kept on the server.
-  let deadlineMs: number | null = null;
-  if (!submission && questionResult.rows.length > 0) {
-    await db.execute({
-      sql: 'INSERT INTO quiz_attempts (user_id, quiz_id, deadline_at) VALUES (?, ?, ?) ON CONFLICT(user_id, quiz_id) DO NOTHING',
-      args: [user.id, quizId, Date.now() + QUIZ_SECONDS * 1000],
-    });
-    const attempt = await db.execute({
-      sql: 'SELECT deadline_at FROM quiz_attempts WHERE user_id = ? AND quiz_id = ?',
-      args: [user.id, quizId],
-    });
-    deadlineMs = Number(attempt.rows[0].deadline_at);
-  }
-
-  const [puzzle, crossword] = await Promise.all([
+  // The clock starts when the member presses Start quiz, and is kept on the server. Until then the
+  // questions are not sent to the page at all.
+  const [attempt, puzzle, crossword, learning] = await Promise.all([
+    db.execute({ sql: 'SELECT deadline_at FROM quiz_attempts WHERE user_id = ? AND quiz_id = ?', args: [user.id, quizId] }),
     db.execute({ sql: 'SELECT 1 FROM crossword_puzzles WHERE quiz_id = ?', args: [quizId] }),
     db.execute({ sql: 'SELECT submitted FROM crossword_progress WHERE user_id = ? AND quiz_id = ?', args: [user.id, quizId] }),
+    db.execute({ sql: 'SELECT 1 FROM learnings WHERE user_id = ? AND quiz_id = ?', args: [user.id, quizId] }),
   ]);
+  const started = attempt.rows.length > 0;
+  const deadlineMs = !submission && started ? Number(attempt.rows[0].deadline_at) : null;
+  const showStart = !submission && !started && questionResult.rows.length > 0;
 
   return (
     <main className="page">
@@ -81,14 +74,18 @@ export default async function QuizPage({ params }: { params: { id: string } }) {
           </div>
         </div>
 
+        {showStart ? (
+          <StartQuiz quizId={quizId} questionCount={questionResult.rows.length} />
+        ) : (
         <QuizPageClient
           quizId={quizId}
           questions={questionResult.rows.map(q => ({
             id: Number(q.id),
+            kind: String(q.kind) === 'blank' ? ('blank' as const) : ('mcq' as const),
             text: String(q.question_text),
-            options: JSON.parse(String(q.options)) as string[],
-            // Correct options leave the server only once the admin unlocks the answer key.
-            correct: submission && answersUnlocked ? (JSON.parse(String(q.correct_options)) as number[]) : undefined,
+            options: String(q.kind) === 'blank' ? [] : (JSON.parse(String(q.options)) as string[]),
+            // The answer key leaves the server only once the admin unlocks it.
+            key: submission && answersUnlocked ? answerKeyOf(q) : undefined,
           }))}
           submitted={Boolean(submission)}
           savedAnswers={submission ? JSON.parse(String(submission.answers)) : null}
@@ -103,9 +100,11 @@ export default async function QuizPage({ params }: { params: { id: string } }) {
           }
           answersUnlocked={answersUnlocked}
           deadlineMs={deadlineMs}
+          learningDone={learning.rows.length > 0}
           hasCrossword={puzzle.rows.length > 0}
           crosswordDone={crossword.rows.length > 0 && Number(crossword.rows[0].submitted) === 1}
         />
+        )}
       </section>
     </main>
   );

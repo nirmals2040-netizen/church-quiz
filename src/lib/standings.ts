@@ -1,11 +1,16 @@
 import type { Client } from '@libsql/client';
+import { CROSSWORD_MARKS } from './scoring';
+
+/** Each member's crossword marks: 10 for every submitted crossword with every square right. */
+export const CROSSWORD_TOTALS = `SELECT user_id, SUM(CASE WHEN submitted = 1 AND completed = 1 THEN ${CROSSWORD_MARKS} ELSE 0 END) AS total
+  FROM crossword_progress GROUP BY user_id`;
 
 export interface TeamStanding {
   id: number;
   name: string;
   color: string;
   members: number;
-  /** Average of every approved member's total score; members yet to play count as 0. */
+  /** Average of every approved member's total (quizzes and crosswords); members yet to play count as 0. */
   score: number;
   submissions: number;
   rank: number;
@@ -19,13 +24,14 @@ export async function getStandings(db: Client): Promise<TeamStanding[]> {
   const result = await db.execute(`
     SELECT t.id, t.name, t.color,
       COUNT(u.id) AS members,
-      COALESCE(SUM(s.total), 0) AS total,
+      COALESCE(SUM(s.total), 0) + COALESCE(SUM(c.total), 0) AS total,
       COALESCE(SUM(s.count), 0) AS submissions
     FROM teams t
     LEFT JOIN users u ON u.team_id = t.id AND u.is_approved = 1 AND u.is_admin = 0
     LEFT JOIN (
       SELECT user_id, SUM(score) AS total, COUNT(*) AS count FROM quiz_submissions GROUP BY user_id
     ) s ON s.user_id = u.id
+    LEFT JOIN (${CROSSWORD_TOTALS}) c ON c.user_id = u.id
     GROUP BY t.id
   `);
 

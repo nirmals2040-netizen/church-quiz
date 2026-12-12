@@ -26,10 +26,19 @@ import { LocalTime } from '@/components/LocalTime';
 
 export interface AdminQuestion {
   id: number;
+  kind: 'mcq' | 'blank';
   text: string;
+  /** Multiple choice: the options. */
   options: string[];
-  correct: number[];
+  /** Multiple choice: the accepted answers, each a set of option numbers. */
+  sets: number[][];
+  /** Fill in the blank: the accepted answers. */
+  accepted: string[];
 }
+
+const letter = (i: number) => String.fromCharCode(65 + i);
+/** "A + C or D" */
+const describeSets = (sets: number[][]) => sets.map(set => set.map(letter).join(' + ')).join('  or  ');
 
 export interface AdminQuiz {
   id: number;
@@ -109,56 +118,141 @@ function ErrorNote({ error }: { error: string }) {
 // ───────────── Questions ─────────────
 
 function QuestionForm({ initial, onSave, onCancel, saving }: { initial?: AdminQuestion; onSave: (q: Omit<AdminQuestion, 'id'>) => void; onCancel: () => void; saving: boolean }) {
+  const [kind, setKind] = useState<'mcq' | 'blank'>(initial?.kind || 'mcq');
   const [text, setText] = useState(initial?.text || '');
-  const [options, setOptions] = useState<string[]>(initial?.options || ['', '', '', '']);
-  const [correct, setCorrect] = useState<number[]>(initial?.correct || []);
+  const [options, setOptions] = useState<string[]>(initial?.options.length ? initial.options : ['', '', '', '']);
+  const [sets, setSets] = useState<number[][]>(initial?.sets.length ? initial.sets : [[]]);
+  const [accepted, setAccepted] = useState<string[]>(initial?.accepted.length ? initial.accepted : ['']);
 
   const removeOption = (i: number) => {
     setOptions(options.filter((_, j) => j !== i));
-    setCorrect(correct.filter(c => c !== i).map(c => (c > i ? c - 1 : c)));
+    setSets(sets.map(set => set.filter(o => o !== i).map(o => (o > i ? o - 1 : o))));
   };
+  const toggleInSet = (si: number, o: number) =>
+    setSets(sets.map((set, j) => (j !== si ? set : set.includes(o) ? set.filter(x => x !== o) : [...set, o].sort((a, b) => a - b))));
 
   return (
     <div className="surface-inset mt-3 p-4">
-      <label className="label">Question</label>
-      <textarea value={text} onChange={e => setText(e.target.value)} rows={2} className="input" placeholder="Who held up Moses’ hands during the battle?" />
-      <p className="label mt-3">Options <span className="font-normal">(tick every correct one; more than one is allowed)</span></p>
-      <div className="space-y-2">
-        {options.map((opt, i) => (
-          <div key={i} className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setCorrect(c => (c.includes(i) ? c.filter(x => x !== i) : [...c, i]))}
-              aria-label={`Mark option ${String.fromCharCode(65 + i)} correct`}
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-2 font-bold transition ${
-                correct.includes(i) ? 'border-green-500 bg-green-500 text-white' : 'border-stone-300 text-stone-500 hover:border-green-500 dark:border-stone-600'
-              }`}
-            >
-              {correct.includes(i) ? '✓' : String.fromCharCode(65 + i)}
-            </button>
-            <input
-              value={opt}
-              onChange={e => setOptions(options.map((o, j) => (j === i ? e.target.value : o)))}
-              className="input"
-              placeholder={`Option ${String.fromCharCode(65 + i)}`}
-            />
-            {options.length > 2 && (
-              <button type="button" onClick={() => removeOption(i)} className="btn-ghost btn-sm !px-2.5" aria-label="Remove option">
-                ×
-              </button>
-            )}
-          </div>
+      <div className="mb-3 flex gap-2">
+        {(['mcq', 'blank'] as const).map(k => (
+          <button key={k} type="button" onClick={() => setKind(k)} className={kind === k ? 'btn-fire btn-sm' : 'btn-ghost btn-sm'}>
+            {k === 'mcq' ? 'Multiple choice' : 'Fill in the blank'}
+          </button>
         ))}
       </div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {options.length < 6 && (
-          <button type="button" onClick={() => setOptions([...options, ''])} className="btn-ghost btn-sm">
-            + Option
+      <label className="label">Question</label>
+      <textarea
+        value={text}
+        onChange={e => setText(e.target.value)}
+        rows={2}
+        className="input"
+        placeholder={kind === 'mcq' ? 'Who held up Moses’ hands during the battle?' : 'Moses’ father-in-law was called ______.'}
+      />
+
+      {kind === 'mcq' ? (
+        <>
+          <p className="label mt-3">Options</p>
+          <div className="space-y-2">
+            {options.map((opt, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-2 border-stone-300 font-bold text-stone-500 dark:border-stone-600">
+                  {letter(i)}
+                </span>
+                <input
+                  value={opt}
+                  onChange={e => setOptions(options.map((o, j) => (j === i ? e.target.value : o)))}
+                  className="input"
+                  placeholder={`Option ${letter(i)}`}
+                />
+                {options.length > 2 && (
+                  <button type="button" onClick={() => removeOption(i)} className="btn-ghost btn-sm !px-2.5" aria-label={`Remove option ${letter(i)}`}>
+                    ×
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          {options.length < 6 && (
+            <button type="button" onClick={() => setOptions([...options, ''])} className="btn-ghost btn-sm mt-2">
+              + Option
+            </button>
+          )}
+
+          <p className="label mt-4">Accepted answers</p>
+          <p className="ink-soft mb-2 text-xs">
+            Tick the options that make up each accepted answer. A member gets +4 if they pick exactly one accepted answer, or several of them together
+            (with “A + C” or “D”, picking A + C, D or A + C + D all get +4). Anything else is −1; picking nothing is 0.
+          </p>
+          <div className="space-y-2">
+            {sets.map((set, si) => (
+              <div key={si} className="flex flex-wrap items-center gap-2">
+                <span className="ink-soft w-16 text-xs font-bold">{si === 0 ? 'Answer' : 'or'}</span>
+                {options.map((_, o) => (
+                  <button
+                    key={o}
+                    type="button"
+                    onClick={() => toggleInSet(si, o)}
+                    aria-label={`Accepted answer ${si + 1}: option ${letter(o)}`}
+                    aria-pressed={set.includes(o)}
+                    className={`flex h-9 w-9 items-center justify-center rounded-lg border-2 font-bold transition ${
+                      set.includes(o) ? 'border-green-500 bg-green-500 text-white' : 'border-stone-300 text-stone-500 hover:border-green-500 dark:border-stone-600'
+                    }`}
+                  >
+                    {letter(o)}
+                  </button>
+                ))}
+                {sets.length > 1 && (
+                  <button type="button" onClick={() => setSets(sets.filter((_, j) => j !== si))} className="btn-ghost btn-sm !px-2.5" aria-label={`Remove accepted answer ${si + 1}`}>
+                    ×
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          <button type="button" onClick={() => setSets([...sets, []])} className="btn-ghost btn-sm mt-2">
+            + Another accepted answer
           </button>
-        )}
+        </>
+      ) : (
+        <>
+          <p className="label mt-4">Accepted answers</p>
+          <p className="ink-soft mb-2 text-xs">
+            Any one of these gets +4. Capitals and extra spaces don’t matter, but spelling must match exactly. Anything else is −1; leaving it empty is 0.
+          </p>
+          <div className="space-y-2">
+            {accepted.map((a, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <span className="ink-soft w-16 text-xs font-bold">{i === 0 ? 'Answer' : 'or'}</span>
+                <input
+                  value={a}
+                  onChange={e => setAccepted(accepted.map((x, j) => (j === i ? e.target.value : x)))}
+                  className="input"
+                  placeholder={i === 0 ? 'Jethro' : 'Reuel'}
+                  aria-label={`Accepted answer ${i + 1}`}
+                />
+                {accepted.length > 1 && (
+                  <button type="button" onClick={() => setAccepted(accepted.filter((_, j) => j !== i))} className="btn-ghost btn-sm !px-2.5" aria-label={`Remove accepted answer ${i + 1}`}>
+                    ×
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          <button type="button" onClick={() => setAccepted([...accepted, ''])} className="btn-ghost btn-sm mt-2">
+            + Another accepted answer
+          </button>
+        </>
+      )}
+
+      <div className="mt-4 flex flex-wrap gap-2">
         <span className="flex-1" />
         <button type="button" onClick={onCancel} className="btn-ghost btn-sm">Cancel</button>
-        <button type="button" disabled={saving} onClick={() => onSave({ text, options, correct })} className="btn-fire btn-sm">
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => onSave({ kind, text, options: kind === 'mcq' ? options : [], sets: kind === 'mcq' ? sets.filter(set => set.length) : [], accepted: kind === 'blank' ? accepted : [] })}
+          className="btn-fire btn-sm"
+        >
           {saving ? 'Saving…' : 'Save question'}
         </button>
       </div>
@@ -305,7 +399,7 @@ function QuizCard({ quiz }: { quiz: AdminQuiz }) {
               <div className="mt-3 space-y-2">
                 <p className="ink-soft text-xs">
                   Changing, adding or deleting a question re-marks everyone who already took this quiz; their overtime penalty stays the same. Edit the
-                  wording or ticks freely, but avoid removing or reordering options once people have answered: their picks are stored by position.
+                  wording or accepted answers freely, but avoid removing or reordering options once people have answered: their picks are stored by position.
                 </p>
                 {notice && (
                   <p className="rounded-xl border border-green-400 bg-green-50 px-3 py-2 text-sm font-bold text-green-800 dark:bg-green-950/40 dark:text-green-300">
@@ -319,19 +413,30 @@ function QuizCard({ quiz }: { quiz: AdminQuiz }) {
                       initial={q}
                       saving={pending}
                       onCancel={() => setEditing(null)}
-                      onSave={v => run(() => adminUpdateQuestion(q.id, v.text, v.options, v.correct), res => { setEditing(null); rescored(res); })}
+                      onSave={v => run(() => adminUpdateQuestion(q.id, v), res => { setEditing(null); rescored(res); })}
                     />
                   ) : (
                     <div key={q.id} className="surface-inset flex flex-col gap-2 p-3 sm:flex-row sm:items-start">
                       <div className="min-w-0 flex-1">
-                        <p className="ink font-bold">{i + 1}. {q.text}</p>
-                        <div className="mt-1 flex flex-wrap gap-1">
-                          {q.options.map((o, oi) => (
-                            <span key={oi} className={q.correct.includes(oi) ? 'chip-green' : 'chip-stone'}>
-                              {String.fromCharCode(65 + oi)}. {o}
-                            </span>
-                          ))}
-                        </div>
+                        <p className="ink font-bold">
+                          {i + 1}. {q.text} {q.kind === 'blank' && <span className="chip-amber ml-1 align-middle">Fill in the blank</span>}
+                        </p>
+                        {q.kind === 'mcq' ? (
+                          <>
+                            <div className="mt-1 flex flex-wrap gap-1">
+                              {q.options.map((o, oi) => (
+                                <span key={oi} className={q.sets.some(set => set.includes(oi)) ? 'chip-green' : 'chip-stone'}>
+                                  {letter(oi)}. {o}
+                                </span>
+                              ))}
+                            </div>
+                            <p className="ink-soft mt-1 text-xs">Accepted: <b className="ink">{describeSets(q.sets)}</b></p>
+                          </>
+                        ) : (
+                          <p className="ink-soft mt-1 text-xs">
+                            Accepted: <b className="ink">{q.accepted.join('  or  ')}</b>
+                          </p>
+                        )}
                       </div>
                       <div className="flex shrink-0 gap-2 self-end sm:self-auto">
                         <button type="button" onClick={() => setEditing(q.id)} className="btn-ghost btn-sm">Edit</button>
@@ -343,7 +448,7 @@ function QuizCard({ quiz }: { quiz: AdminQuiz }) {
                   )
                 )}
                 {adding ? (
-                  <QuestionForm saving={pending} onCancel={() => setAdding(false)} onSave={v => run(() => adminAddQuestion(quiz.id, v.text, v.options, v.correct), res => { setAdding(false); rescored(res); })} />
+                  <QuestionForm saving={pending} onCancel={() => setAdding(false)} onSave={v => run(() => adminAddQuestion(quiz.id, v), res => { setAdding(false); rescored(res); })} />
                 ) : (
                   <button type="button" onClick={() => setAdding(true)} className="btn-fire btn-sm mt-2">+ Add question</button>
                 )}

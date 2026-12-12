@@ -1,53 +1,106 @@
 'use client';
 
-import { submitQuiz } from '@/lib/actions';
-import { scoreQuestion, overtimePenalty } from '@/lib/scoring';
+import { startQuiz, submitQuiz } from '@/lib/actions';
+import { AnswerKey, overtimePenalty, scoreAnswer } from '@/lib/scoring';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
-interface Question {
+export interface QuizQuestion {
   id: number;
+  kind: 'mcq' | 'blank';
   text: string;
   options: string[];
-  correct?: number[];
+  /** The answer key: sent only once the member has submitted and the admin has unlocked it. */
+  key?: AnswerKey;
 }
+
+type Answers = Record<number, number[] | string>;
 
 interface Props {
   quizId: number;
-  questions: Question[];
+  questions: QuizQuestion[];
   submitted: boolean;
-  savedAnswers: Record<number, number[]> | null;
+  savedAnswers: Answers | null;
   result: { score: number; raw: number; penalty: number } | null;
   answersUnlocked: boolean;
   deadlineMs: number | null;
+  learningDone: boolean;
   hasCrossword: boolean;
   crosswordDone: boolean;
 }
 
 const clock = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+const letter = (i: number) => String.fromCharCode(65 + i);
+const isAnswered = (a: number[] | string | undefined) => (typeof a === 'string' ? a.trim() !== '' : Boolean(a && a.length));
+const RETRY = 'Couldn’t reach the server just now. Please try again.';
 
 function Rules() {
   return (
     <div className="surface mb-6">
       <h2 className="ink font-display text-xl font-bold">How marks are given</h2>
-      <p className="ink-soft mt-1 text-sm">A question can have more than one correct option. Choose every option you think is right.</p>
-      <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-        <p className="surface-inset ink-muted px-3 py-2"><b className="text-green-700 dark:text-green-400">+4</b> all the correct options, nothing wrong</p>
-        <p className="surface-inset ink-muted px-3 py-2"><b className="text-green-700 dark:text-green-400">+1</b> for each correct option, if you chose only some</p>
-        <p className="surface-inset ink-muted px-3 py-2"><b className="text-red-600 dark:text-red-400">−1</b> if you choose any wrong option</p>
-        <p className="surface-inset ink-muted px-3 py-2"><b className="ink">0</b> if you leave it blank</p>
+      <div className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
+        <p className="surface-inset ink-muted px-3 py-2"><b className="text-green-700 dark:text-green-400">+4</b> right answer</p>
+        <p className="surface-inset ink-muted px-3 py-2"><b className="text-red-600 dark:text-red-400">−1</b> wrong answer</p>
+        <p className="surface-inset ink-muted px-3 py-2"><b className="ink">0</b> left blank</p>
       </div>
+      <ul className="ink-muted mt-3 list-disc space-y-1 pl-5 text-sm">
+        <li><b>Multiple choice:</b> a question can have more than one correct option. Choose every option you think is right; there are no part marks.</li>
+        <li><b>Fill in the blank:</b> capitals don’t matter, but spelling does. Type carefully.</li>
+      </ul>
       <p className="ink-muted mt-3 text-sm">
-        ⏳ You have <b>5 minutes</b>. You can keep going after that, but <b className="text-red-600 dark:text-red-400">1 mark</b> is taken off for every minute (or part of one) over.
+        ⏳ You have <b>5 minutes</b> from pressing Start. You can keep going after that, but <b className="text-red-600 dark:text-red-400">1 mark</b> is taken off for every minute
+        (or part of one) over. The clock keeps running if you leave or reload the page.
       </p>
     </div>
   );
 }
 
-export function QuizPageClient({ quizId, questions, submitted, savedAnswers, result, answersUnlocked, deadlineMs, hasCrossword, crosswordDone }: Props) {
+/** Before the quiz starts: the rules and the Start button. The questions are not on the page yet. */
+export function StartQuiz({ quizId, questionCount }: { quizId: number; questionCount: number }) {
   const router = useRouter();
-  const [answers, setAnswers] = useState<Record<number, number[]>>(savedAnswers || {});
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState('');
+
+  const start = async () => {
+    setStarting(true);
+    setError('');
+    const res = await startQuiz(quizId).catch(() => ({ error: RETRY }));
+    if (res.error) {
+      setError(res.error);
+      setStarting(false);
+      return;
+    }
+    router.refresh();
+  };
+
+  return (
+    <div>
+      <Rules />
+      <div className="surface py-8 text-center">
+        <p className="ink font-display text-2xl font-bold">Ready?</p>
+        <p className="ink-muted mt-1">
+          {questionCount} question{questionCount === 1 ? '' : 's'}. Read the passage first: your 5 minutes start when you press the button.
+        </p>
+        {error && <p className="mx-auto mt-4 max-w-md rounded-xl border border-red-400 bg-red-50 px-4 py-3 text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</p>}
+        <button type="button" onClick={start} disabled={starting} className="btn-fire mt-5 px-10 py-4 text-lg">
+          {starting ? 'Starting…' : 'Start quiz'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** The correct answer, in words, once the answer key is unlocked. */
+function correctAnswerText(q: QuizQuestion) {
+  if (!q.key) return '';
+  if (q.key.kind === 'blank') return q.key.accepted.join(' or ');
+  return q.key.sets.map(set => set.map(letter).join(' + ')).join(', or ');
+}
+
+export function QuizPageClient({ quizId, questions, submitted, savedAnswers, result, answersUnlocked, deadlineMs, learningDone, hasCrossword, crosswordDone }: Props) {
+  const router = useRouter();
+  const [answers, setAnswers] = useState<Answers>(savedAnswers || {});
   const [submitting, setSubmitting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
@@ -55,9 +108,9 @@ export function QuizPageClient({ quizId, questions, submitted, savedAnswers, res
   // a time a second or more off by the time the page arrives, and React would redraw the whole page.
   const [now, setNow] = useState<number | null>(null);
 
-  // Ticks are kept on the phone as they are made, so a reload or an accidental close brings them
+  // Answers are kept on the phone as they are given, so a reload or an accidental close brings them
   // back. The key includes this member's deadline, which is unique to their attempt, so two people
-  // sharing a phone never see each other's ticks. Nothing is sent to the server until Submit.
+  // sharing a phone never see each other's answers. Nothing is sent to the server until Submit.
   const draftKey = deadlineMs ? `quiz-picks:${quizId}:${deadlineMs}` : null;
   const [draftLoaded, setDraftLoaded] = useState(false);
 
@@ -70,13 +123,19 @@ export function QuizPageClient({ quizId, questions, submitted, savedAnswers, res
       }
       const saved = localStorage.getItem(draftKey);
       if (saved) {
-        const ids = new Set(questions.map(q => q.id));
-        const picks = JSON.parse(saved) as Record<string, number[]>;
+        const byId = new Map(questions.map(q => [q.id, q.kind]));
+        const picks = JSON.parse(saved) as Record<string, unknown>;
         // Keep only questions that still exist, in case the admin changed the quiz meanwhile.
-        setAnswers(Object.fromEntries(Object.entries(picks).filter(([id, v]) => ids.has(Number(id)) && Array.isArray(v))));
+        const restored: Answers = {};
+        for (const [id, v] of Object.entries(picks)) {
+          const kind = byId.get(Number(id));
+          if (kind === 'blank' && typeof v === 'string') restored[Number(id)] = v;
+          if (kind === 'mcq' && Array.isArray(v)) restored[Number(id)] = v.map(Number);
+        }
+        setAnswers(restored);
       }
     } catch {
-      // Private browsing or full storage: the quiz still works, ticks just aren't kept.
+      // Private browsing or full storage: the quiz still works, answers just aren't kept.
     }
     setDraftLoaded(true);
   }, [draftKey, submitted, questions]);
@@ -101,18 +160,24 @@ export function QuizPageClient({ quizId, questions, submitted, savedAnswers, res
   const remaining = ticking ? Math.max(0, Math.ceil((deadlineMs - now) / 1000)) : 0;
   const overtime = ticking ? Math.max(0, Math.floor((now - deadlineMs) / 1000)) : 0;
   const penalty = ticking ? overtimePenalty(deadlineMs, now) : 0;
-  const answered = questions.filter(q => (answers[q.id] || []).length > 0).length;
+  const answered = questions.filter(q => isAnswered(answers[q.id])).length;
 
   const toggle = (questionId: number, option: number) => {
     if (submitted) return;
     setConfirming(false);
     setAnswers(prev => {
-      const current = prev[questionId] || [];
+      const current = Array.isArray(prev[questionId]) ? (prev[questionId] as number[]) : [];
       return {
         ...prev,
-        [questionId]: current.includes(option) ? current.filter(i => i !== option) : [...current, option].sort(),
+        [questionId]: current.includes(option) ? current.filter(i => i !== option) : [...current, option].sort((a, b) => a - b),
       };
     });
+  };
+
+  const type = (questionId: number, value: string) => {
+    if (submitted) return;
+    setConfirming(false);
+    setAnswers(prev => ({ ...prev, [questionId]: value.slice(0, 200) }));
   };
 
   const submit = async () => {
@@ -134,6 +199,8 @@ export function QuizPageClient({ quizId, questions, submitted, savedAnswers, res
     } catch {
       // nothing to clear
     }
+    // Next step: the learning, shared with the team.
+    router.push(`/quiz/${quizId}/learnings`);
     router.refresh();
   };
 
@@ -165,14 +232,12 @@ export function QuizPageClient({ quizId, questions, submitted, savedAnswers, res
             <p className="ink-muted mt-2">Your marks are sealed for now. The admin will reveal them when everyone has finished.</p>
           )}
           <div className="mt-5 flex flex-wrap justify-center gap-3">
-            {hasCrossword && (
+            <Link href={`/quiz/${quizId}/learnings`} className="btn-fire">
+              {learningDone ? 'Learnings ✓' : 'Next: share your learning →'}
+            </Link>
+            {hasCrossword && learningDone && (
               <Link href={`/quiz/${quizId}/crossword`} className="btn-sea">
                 {crosswordDone ? 'Crossword ✓' : 'Next: the crossword →'}
-              </Link>
-            )}
-            {(!hasCrossword || crosswordDone) && (
-              <Link href={`/quiz/${quizId}/learnings`} className="btn-fire">
-                Share your learning →
               </Link>
             )}
             <Link href="/" className="btn-ghost">Back to the map</Link>
@@ -200,8 +265,9 @@ export function QuizPageClient({ quizId, questions, submitted, savedAnswers, res
 
       <ol className="space-y-5">
         {questions.map((q, qi) => {
-          const chosen = answers[q.id] || [];
-          const marks = q.correct ? scoreQuestion(q.correct, chosen) : null;
+          const given = answers[q.id];
+          const marks = q.key ? scoreAnswer(q.key, given) : null;
+          const inAnySet = (o: number) => q.key?.kind === 'mcq' && q.key.sets.some(set => set.includes(o));
           return (
             <li key={q.id} className="surface">
               <div className="flex items-start gap-3">
@@ -210,7 +276,7 @@ export function QuizPageClient({ quizId, questions, submitted, savedAnswers, res
                 </span>
                 <div className="flex-1">
                   <h3 className="ink pt-1 text-lg font-bold">{q.text}</h3>
-                  {!submitted && <p className="ink-soft text-xs">Select all that apply</p>}
+                  {!submitted && <p className="ink-soft text-xs">{q.kind === 'mcq' ? 'Select all that apply' : 'Type your answer'}</p>}
                 </div>
                 {marks !== null && (
                   <span className={marks > 0 ? 'chip-green' : marks < 0 ? 'chip-red' : 'chip-stone'}>
@@ -218,45 +284,72 @@ export function QuizPageClient({ quizId, questions, submitted, savedAnswers, res
                   </span>
                 )}
               </div>
-              <div className="mt-4 grid gap-2 sm:pl-12">
-                {q.options.map((option, oi) => {
-                  const picked = chosen.includes(oi);
-                  const isRight = q.correct?.includes(oi);
-                  let tone = picked
-                    ? 'border-burning-orange bg-burning-orange/10 ring-2 ring-burning-orange/25'
-                    : 'border-stone-300 hover:border-burning-orange/70 hover:bg-burning-orange/5 dark:border-[#34407a]';
-                  if (q.correct) {
-                    tone = isRight
-                      ? 'border-green-500 bg-green-50 dark:bg-green-900/25'
-                      : picked
-                        ? 'border-red-500 bg-red-50 dark:bg-red-900/25'
-                        : 'border-stone-200 opacity-60 dark:border-[#2d3768]';
-                  } else if (submitted && !picked) {
-                    tone = 'border-stone-200 opacity-60 dark:border-[#2d3768]';
-                  }
-                  return (
-                    <button
-                      key={oi}
-                      type="button"
-                      onClick={() => toggle(q.id, oi)}
-                      disabled={submitted}
-                      aria-pressed={picked}
-                      className={`flex w-full items-center gap-3 rounded-xl border-2 px-4 py-3 text-left transition-all duration-200 enabled:active:scale-[0.99] ${tone}`}
-                    >
-                      <span
-                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 text-xs font-bold transition-colors ${
-                          picked ? 'border-burning-orange bg-burning-orange text-white' : 'border-stone-400 text-stone-500 dark:border-stone-500 dark:text-stone-400'
-                        }`}
+
+              {q.kind === 'blank' ? (
+                <div className="mt-4 sm:pl-12">
+                  <input
+                    type="text"
+                    value={typeof given === 'string' ? given : ''}
+                    onChange={e => type(q.id, e.target.value)}
+                    readOnly={submitted}
+                    maxLength={200}
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    aria-label={`Answer to question ${qi + 1}`}
+                    placeholder={submitted ? '(left blank)' : 'Your answer'}
+                    className={`input text-lg ${
+                      marks === null ? '' : marks > 0 ? '!border-green-500' : marks < 0 ? '!border-red-500' : ''
+                    }`}
+                  />
+                </div>
+              ) : (
+                <div className="mt-4 grid gap-2 sm:pl-12">
+                  {q.options.map((option, oi) => {
+                    const picked = Array.isArray(given) && given.includes(oi);
+                    const isRight = inAnySet(oi);
+                    let tone = picked
+                      ? 'border-burning-orange bg-burning-orange/10 ring-2 ring-burning-orange/25'
+                      : 'border-stone-300 hover:border-burning-orange/70 hover:bg-burning-orange/5 dark:border-[#34407a]';
+                    if (q.key) {
+                      tone = isRight
+                        ? 'border-green-500 bg-green-50 dark:bg-green-900/25'
+                        : picked
+                          ? 'border-red-500 bg-red-50 dark:bg-red-900/25'
+                          : 'border-stone-200 opacity-60 dark:border-[#2d3768]';
+                    } else if (submitted && !picked) {
+                      tone = 'border-stone-200 opacity-60 dark:border-[#2d3768]';
+                    }
+                    return (
+                      <button
+                        key={oi}
+                        type="button"
+                        onClick={() => toggle(q.id, oi)}
+                        disabled={submitted}
+                        aria-pressed={picked}
+                        className={`flex w-full items-center gap-3 rounded-xl border-2 px-4 py-3 text-left transition-all duration-200 enabled:active:scale-[0.99] ${tone}`}
                       >
-                        {picked ? '✓' : String.fromCharCode(65 + oi)}
-                      </span>
-                      <span className="ink flex-1">{option}</span>
-                      {q.correct && isRight && <span className="text-sm font-bold text-green-700 dark:text-green-400">Correct</span>}
-                      {q.correct && picked && !isRight && <span className="text-sm font-bold text-red-600 dark:text-red-400">Wrong</span>}
-                    </button>
-                  );
-                })}
-              </div>
+                        <span
+                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 text-xs font-bold transition-colors ${
+                            picked ? 'border-burning-orange bg-burning-orange text-white' : 'border-stone-400 text-stone-500 dark:border-stone-500 dark:text-stone-400'
+                          }`}
+                        >
+                          {picked ? '✓' : letter(oi)}
+                        </span>
+                        <span className="ink flex-1">{option}</span>
+                        {q.key && picked && !isRight && <span className="text-sm font-bold text-red-600 dark:text-red-400">Wrong</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {q.key && (
+                <p className="ink-muted mt-3 text-sm sm:pl-12">
+                  Correct answer: <b className="text-green-700 dark:text-green-400">{correctAnswerText(q)}</b>
+                </p>
+              )}
             </li>
           );
         })}
