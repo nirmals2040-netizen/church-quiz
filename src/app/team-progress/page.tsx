@@ -33,7 +33,7 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
   const teamId = viewer.is_admin && teamsResult.rows.some(t => Number(t.id) === requested) ? requested : viewer.team_id;
   const team = teamsResult.rows.find(t => Number(t.id) === teamId)!;
 
-  const [quizzes, members, submissions, standings, scoresShown] = await Promise.all([
+  const [quizzes, members, submissions, standings, scoresShown, puzzles, crosswords] = await Promise.all([
     db.execute('SELECT id, title, passage_ref, marks_unlocked FROM quizzes ORDER BY sort_order'),
     db.execute({
       sql: `SELECT id, name, username, team_role FROM users
@@ -48,6 +48,12 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
     }),
     getStandings(db),
     getSetting(db, 'team_scores_shown'),
+    db.execute('SELECT quiz_id FROM crossword_puzzles'),
+    db.execute({
+      sql: `SELECT cp.user_id, cp.quiz_id, cp.completed FROM crossword_progress cp JOIN users u ON u.id = cp.user_id
+            WHERE cp.submitted = 1 AND u.team_id = ? AND u.is_approved = 1 AND u.is_admin = 0`,
+      args: [teamId],
+    }),
   ]);
 
   const revealed = (quiz: (typeof quizzes.rows)[number]) => viewer.is_admin || Number(quiz.marks_unlocked) === 1;
@@ -55,13 +61,25 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
   const nameOf = new Map(members.rows.map(m => [Number(m.id), String(m.name)]));
   const memberCount = members.rows.length;
   const standing = standings.find(s => s.id === teamId);
-  const completion = memberCount && quizzes.rows.length ? Math.round((submissions.rows.length / (memberCount * quizzes.rows.length)) * 100) : 0;
+  // A quiz is completed only when its questions are submitted and, if it has one, its crossword too.
+  const hasCrossword = new Set(puzzles.rows.map(p => Number(p.quiz_id)));
+  const crosswordOf = new Map(crosswords.rows.map(c => [`${c.user_id}-${c.quiz_id}`, Number(c.completed) === 1]));
+  const isComplete = (userId: unknown, quizId: unknown) =>
+    scoreOf.has(`${userId}-${quizId}`) && (!hasCrossword.has(Number(quizId)) || crosswordOf.has(`${userId}-${quizId}`));
+  const completedCount = members.rows.reduce((n, m) => n + quizzes.rows.filter(q => isComplete(m.id, q.id)).length, 0);
+  const completion = memberCount && quizzes.rows.length ? Math.round((completedCount / (memberCount * quizzes.rows.length)) * 100) : 0;
 
   const quizStats = quizzes.rows.map(quiz => {
-    const done = submissions.rows
+    const answered = submissions.rows
       .filter(s => Number(s.quiz_id) === Number(quiz.id))
       .map(s => ({ name: nameOf.get(Number(s.user_id)) || '?', score: Number(s.score) }));
-    return { quiz, done: done.length, stats: revealed(quiz) ? stats(done) : null };
+    return {
+      quiz,
+      complete: members.rows.filter(m => isComplete(m.id, quiz.id)).length,
+      mcqDone: answered.length,
+      crosswordDone: hasCrossword.has(Number(quiz.id)) ? crosswords.rows.filter(c => Number(c.quiz_id) === Number(quiz.id)).length : null,
+      stats: revealed(quiz) ? stats(answered) : null,
+    };
   });
 
   return (
@@ -115,12 +133,16 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
 
         <h2 className="ink mt-10 font-display text-2xl font-bold">Each quiz</h2>
         <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {quizStats.map(({ quiz, done, stats: s }) => (
+          {quizStats.map(({ quiz, complete, mcqDone, crosswordDone, stats: s }) => (
             <div key={Number(quiz.id)} className="surface">
               <p className="ink font-bold">{String(quiz.title)}</p>
               <p className="ink-soft text-xs">{String(quiz.passage_ref)}</p>
               <p className="ink-muted mt-3 text-sm">
-                <b className="ink">{done}</b> of {memberCount} completed
+                <b className="ink">{complete}</b> of {memberCount} completed
+              </p>
+              <p className="ink-soft text-xs">
+                Questions: {mcqDone} of {memberCount}
+                {crosswordDone !== null && <> · Crossword: {crosswordDone} of {memberCount}</>}
               </p>
               {s ? (
                 <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
@@ -131,7 +153,7 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
                 </dl>
               ) : (
                 <p className="ink-soft mt-3 text-xs italic">
-                  {done === 0 ? 'No one has finished yet.' : 'Scores will appear here later.'}
+                  {mcqDone === 0 ? 'No one has answered the questions yet.' : 'Scores will appear here later.'}
                 </p>
               )}
             </div>
@@ -155,7 +177,7 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
             </thead>
             <tbody>
               {members.rows.map(m => {
-                const finished = quizzes.rows.filter(q => scoreOf.has(`${m.id}-${q.id}`)).length;
+                const finished = quizzes.rows.filter(q => isComplete(m.id, q.id)).length;
                 return (
                   <tr key={Number(m.id)} className="border-b border-desert/20 transition-colors hover:bg-white/40 dark:border-[#2d3768]/60 dark:hover:bg-white/5">
                     <td className="px-4 py-3">
@@ -167,15 +189,26 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
                     </td>
                     {quizzes.rows.map(q => {
                       const score = scoreOf.get(`${m.id}-${q.id}`);
+                      const crossword = crosswordOf.get(`${m.id}-${q.id}`);
                       return (
                         <td key={Number(q.id)} className="px-3 py-3 text-center">
-                          {score === undefined ? (
-                            <span className="chip-stone">not yet</span>
-                          ) : revealed(q) ? (
-                            <span className={score >= 0 ? 'chip-green' : 'chip-red'}>✓ {score}</span>
-                          ) : (
-                            <span className="chip-green">✓ done</span>
-                          )}
+                          <div className="flex flex-col items-center gap-1">
+                            {score === undefined ? (
+                              <span className="chip-stone">Questions: not yet</span>
+                            ) : revealed(q) ? (
+                              <span className={score >= 0 ? 'chip-green' : 'chip-red'}>Questions ✓ {score}</span>
+                            ) : (
+                              <span className="chip-green">Questions ✓</span>
+                            )}
+                            {hasCrossword.has(Number(q.id)) &&
+                              (crossword === undefined ? (
+                                <span className="chip-stone">Crossword: not yet</span>
+                              ) : revealed(q) ? (
+                                <span className={crossword ? 'chip-green' : 'chip-amber'}>Crossword ✓ {crossword ? '+10' : '0'}</span>
+                              ) : (
+                                <span className="chip-green">Crossword ✓</span>
+                              ))}
+                          </div>
                         </td>
                       );
                     })}
