@@ -1,6 +1,6 @@
 import { createClient, Client } from '@libsql/client';
 import { rescoreQuiz } from './rescore';
-import { buildCrossword, entriesFromPuzzle, isValidPuzzle, puzzleMatchesClues, SAMPLE_CROSSWORD } from './crossword';
+import { buildCrossword, entriesFromPuzzle, isValidPuzzle, puzzleMatchesClues, QUIZ3_CROSSWORD, SAMPLE_CROSSWORD } from './crossword';
 
 let db: Client | null = null;
 
@@ -494,5 +494,27 @@ async function setupDb() {
     });
   }
 
+  await addQuiz3Crossword(db);
+
   return db;
+}
+
+/**
+ * One time only: give Quiz 3 (Exodus 9-12) a crossword if it has none yet. A setting records that
+ * this was done, so a crossword the admin later removes or changes is left as the admin made it.
+ */
+async function addQuiz3Crossword(db: Client) {
+  const done = await db.execute("SELECT value FROM settings WHERE key = 'quiz3_crossword_added'");
+  if (done.rows.length) return;
+  const quiz = await db.execute('SELECT id FROM quizzes WHERE sort_order = 3 ORDER BY id LIMIT 1');
+  if (!quiz.rows.length) return;
+  const quizId = Number(quiz.rows[0].id);
+  const puzzle = buildCrossword(QUIZ3_CROSSWORD).puzzle;
+  if (puzzle) {
+    await db.execute({
+      sql: 'INSERT INTO crossword_puzzles (quiz_id, puzzle_data) VALUES (?, ?) ON CONFLICT(quiz_id) DO NOTHING',
+      args: [quizId, JSON.stringify(puzzle)],
+    });
+  }
+  await db.execute("INSERT INTO settings (key, value) VALUES ('quiz3_crossword_added', '1') ON CONFLICT(key) DO NOTHING");
 }
