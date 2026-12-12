@@ -131,7 +131,7 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
                 </dl>
               ) : (
                 <p className="ink-soft mt-3 text-xs italic">
-                  {done === 0 ? 'No one has finished yet.' : 'Scores appear here once the admin reveals the marks for this quiz.'}
+                  {done === 0 ? 'No one has finished yet.' : 'Scores will appear here later.'}
                 </p>
               )}
             </div>
