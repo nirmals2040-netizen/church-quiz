@@ -145,26 +145,19 @@ export function LeaderboardRace({ teams, myTeamId, openQuizzes }: { teams: Publi
                   {openQuizzes > 0 && ` · ${participation}% participation`}
                 </p>
               </div>
-              <div className="text-right">
-                {team.score === null ? (
-                  <>
-                    <p className="ink-soft text-lg" aria-hidden>🔒</p>
-                    <p className="ink-soft text-xs">score sealed</p>
-                  </>
-                ) : (
-                  <>
-                    <p className="font-display text-2xl font-bold text-gold-dark dark:text-gold">{fmt(team.score)}</p>
-                    <p className="ink-soft text-xs">{team.rank === 1 ? 'leading' : `${fmt(Math.round(gap * 10) / 10)} behind`}</p>
-                  </>
-                )}
-              </div>
+              {team.score !== null && (
+                <div className="text-right">
+                  <p className="font-display text-2xl font-bold text-gold-dark dark:text-gold">{fmt(team.score)}</p>
+                  <p className="ink-soft text-xs">{team.rank === 1 ? 'leading' : `${fmt(Math.round(gap * 10) / 10)} behind`}</p>
+                </div>
+              )}
             </motion.li>
           );
         })}
       </ol>
       <p className="ink-soft mt-4 text-center text-xs">
-        Teams are ranked by the average total of all their members, counting every quiz taken. Members who haven&apos;t taken a quiz yet count as 0, so every member matters.
-        {!scoresShown && ' The scores themselves stay sealed until the admin reveals them.'}
+        Teams are ranked by the average total of all their members, counting every quiz and crossword. Members who haven&apos;t taken part yet count as 0, so
+        every member matters.
       </p>
     </section>
   );

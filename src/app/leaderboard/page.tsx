@@ -22,7 +22,7 @@ export default async function LeaderboardPage() {
 
   return (
     <main className="page">
-      <PageHeader title="Leaderboard" subtitle={scoresShown ? "Every team’s score is the average of all its members" : "Ranks update live; team scores are sealed"} user={user} />
+      <PageHeader title="Leaderboard" subtitle={scoresShown ? "Every team’s score is the average of all its members" : "Ranks update as members take part"} user={user} />
       {/* Scores are left out of the page entirely while sealed, so they cannot be read from it. */}
       <LeaderboardRace teams={publicStandings(standings, scoresShown)} myTeamId={user.team_id} openQuizzes={Number(quizzes.rows[0].n)} />
     </main>
