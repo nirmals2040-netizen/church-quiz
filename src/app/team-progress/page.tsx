@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { formatScore, getStandings } from '@/lib/standings';
 import { getSetting } from '@/lib/settings';
+import { CROSSWORD_MARKS } from '@/lib/scoring';
 
 export const dynamic = 'force-dynamic';
 
@@ -72,7 +73,11 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
   const quizStats = quizzes.rows.map(quiz => {
     const answered = submissions.rows
       .filter(s => Number(s.quiz_id) === Number(quiz.id))
-      .map(s => ({ name: nameOf.get(Number(s.user_id)) || '?', score: Number(s.score) }));
+      // Each member's mark for the quiz: the MCQ score plus 10 for a crossword with every square right.
+      .map(s => ({
+        name: nameOf.get(Number(s.user_id)) || '?',
+        score: Number(s.score) + (crosswordOf.get(`${s.user_id}-${s.quiz_id}`) ? CROSSWORD_MARKS : 0),
+      }));
     return {
       quiz,
       complete: members.rows.filter(m => isComplete(m.id, quiz.id)).length,
