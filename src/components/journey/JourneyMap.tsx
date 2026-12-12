@@ -505,13 +505,13 @@ function CheckpointBody({ quiz, placeName }: { quiz: JourneyQuiz; placeName: str
         ) : (
           <div className="px-3">
             <p className="text-3xl">📜</p>
-            <p className="text-[10px] font-bold uppercase leading-tight tracking-widest text-stone-800/80">marks sealed</p>
+            <p className="text-[10px] font-bold uppercase leading-tight tracking-widest text-stone-800/80">marks coming soon</p>
           </div>
         )}
       </motion.div>
       <p className="mt-4 font-serif text-parchment/80">
         Your people have camped at {placeName}.{' '}
-        {quiz.score === undefined && 'Your marks will be revealed when the admin unseals them.'}
+        {quiz.score === undefined && 'Your marks will be shown when the admin reveals them.'}
       </p>
       <p className="mt-2 font-serif text-sm italic text-parchment/50">
         &ldquo;The LORD is my strength and my song.&rdquo; &mdash; Exodus 15:2

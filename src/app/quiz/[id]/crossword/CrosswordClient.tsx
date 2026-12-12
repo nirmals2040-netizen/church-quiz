@@ -244,7 +244,7 @@ export function CrosswordClient({ quizId, userId, puzzle, locked, isSubmitted, m
                   {marks} <span className="ink-soft text-base font-normal">marks</span>
                 </p>
               ) : (
-                <p className="ink-muted text-sm">Your crossword mark is sealed until the admin reveals marks.</p>
+                <p className="ink-muted text-sm">Your crossword mark will be shown when the admin reveals marks.</p>
               )}
               <Link href="/" className="btn-fire">Back to the map</Link>
             </div>
