@@ -55,6 +55,41 @@ export function QuizPageClient({ quizId, questions, submitted, savedAnswers, res
   // a time a second or more off by the time the page arrives, and React would redraw the whole page.
   const [now, setNow] = useState<number | null>(null);
 
+  // Ticks are kept on the phone as they are made, so a reload or an accidental close brings them
+  // back. The key includes this member's deadline, which is unique to their attempt, so two people
+  // sharing a phone never see each other's ticks. Nothing is sent to the server until Submit.
+  const draftKey = deadlineMs ? `quiz-picks:${quizId}:${deadlineMs}` : null;
+  const [draftLoaded, setDraftLoaded] = useState(false);
+
+  useEffect(() => {
+    if (!draftKey) return;
+    try {
+      if (submitted) {
+        localStorage.removeItem(draftKey);
+        return;
+      }
+      const saved = localStorage.getItem(draftKey);
+      if (saved) {
+        const ids = new Set(questions.map(q => q.id));
+        const picks = JSON.parse(saved) as Record<string, number[]>;
+        // Keep only questions that still exist, in case the admin changed the quiz meanwhile.
+        setAnswers(Object.fromEntries(Object.entries(picks).filter(([id, v]) => ids.has(Number(id)) && Array.isArray(v))));
+      }
+    } catch {
+      // Private browsing or full storage: the quiz still works, ticks just aren't kept.
+    }
+    setDraftLoaded(true);
+  }, [draftKey, submitted, questions]);
+
+  useEffect(() => {
+    if (!draftKey || submitted || !draftLoaded) return;
+    try {
+      localStorage.setItem(draftKey, JSON.stringify(answers));
+    } catch {
+      // see above
+    }
+  }, [answers, draftKey, submitted, draftLoaded]);
+
   useEffect(() => {
     if (submitted || !deadlineMs) return;
     setNow(Date.now());
@@ -93,6 +128,11 @@ export function QuizPageClient({ quizId, questions, submitted, savedAnswers, res
       setSubmitting(false);
       setConfirming(false);
       return;
+    }
+    try {
+      if (draftKey) localStorage.removeItem(draftKey);
+    } catch {
+      // nothing to clear
     }
     router.refresh();
   };
