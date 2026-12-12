@@ -13,13 +13,15 @@ interface Props {
   /** Letters last saved with the Save button. They can still be changed until the crossword is submitted. */
   saved: CrosswordLetters;
   isSubmitted: boolean;
+  /** The last checkpoint of the journey: once its crossword is submitted, the journey is over. */
+  isFinal: boolean;
   /** The crossword's marks (10 or 0), once the admin reveals marks for this checkpoint. */
   marks: number | null;
 }
 
 const RETRY = 'Couldn’t reach the server just now. Your letters are still here: please try again.';
 
-export function CrosswordClient({ quizId, userId, puzzle, saved, isSubmitted, marks }: Props) {
+export function CrosswordClient({ quizId, userId, puzzle, saved, isSubmitted, isFinal, marks }: Props) {
   const router = useRouter();
   // Every letter in the grid as it is now. Changes since the last Save are kept on this device until Save or Submit.
   const [letters, setLetters] = useState<CrosswordLetters>(saved);
@@ -251,6 +253,7 @@ export function CrosswordClient({ quizId, userId, puzzle, saved, isSubmitted, ma
               ) : (
                 <p className="ink-muted text-sm">Your crossword mark will be shown later.</p>
               )}
+              {isFinal && <JourneyEnd />}
               <Link href="/" className="btn-fire">Back to the map</Link>
             </div>
           )}
@@ -274,6 +277,27 @@ export function CrosswordClient({ quizId, userId, puzzle, saved, isSubmitted, ma
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Shown once the last crossword of the journey is submitted. */
+function JourneyEnd() {
+  return (
+    <div className="mt-4 w-full max-w-xl rounded-2xl border border-gold/50 bg-gradient-to-b from-amber-50 to-[#fff4dc] px-6 py-8 text-center shadow-lg dark:from-[#2a2350] dark:to-[#1a2148]">
+      <p className="text-5xl">🎉</p>
+      <h2 className="mt-3 font-display text-3xl font-bold text-gold-gradient">You have completed the journey!</h2>
+      <p className="ink-muted mt-4 font-serif">
+        Every checkpoint is done. Well done for walking the whole way!
+      </p>
+      <p className="ink-muted mt-3 font-serif">
+        Thank you for taking part: for every quiz, every learning you shared with your team and every crossword.
+      </p>
+      <blockquote className="ink mt-5 font-serif italic">
+        “You yourselves have seen what I did to the Egyptians, and how I bore you on eagles’ wings and brought you to myself.”
+        <span className="ink-soft mt-1 block text-sm not-italic">Exodus 19:4</span>
+      </blockquote>
+      <p className="mt-6 font-display text-2xl font-bold text-burning-orange">See you at Glorious Promised Land! 🏕️</p>
     </div>
   );
 }
