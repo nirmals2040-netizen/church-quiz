@@ -10,8 +10,8 @@ interface Props {
   quizId: number;
   userId: number;
   puzzle: PublicPuzzle;
-  /** Letters saved with the Save button. They are locked and cannot be changed. */
-  locked: CrosswordLetters;
+  /** Letters last saved with the Save button. They can still be changed until the crossword is submitted. */
+  saved: CrosswordLetters;
   isSubmitted: boolean;
   /** The crossword's marks (10 or 0), once the admin reveals marks for this checkpoint. */
   marks: number | null;
@@ -19,52 +19,66 @@ interface Props {
 
 const RETRY = 'Couldn’t reach the server just now. Your letters are still here: please try again.';
 
-export function CrosswordClient({ quizId, userId, puzzle, locked, isSubmitted, marks }: Props) {
+export function CrosswordClient({ quizId, userId, puzzle, saved, isSubmitted, marks }: Props) {
   const router = useRouter();
-  // Letters typed since the last Save. They are kept on this device only until Save or Submit.
-  const [draft, setDraft] = useState<CrosswordLetters>({});
+  // Every letter in the grid as it is now. Changes since the last Save are kept on this device until Save or Submit.
+  const [letters, setLetters] = useState<CrosswordLetters>(saved);
   const [activeCell, setActiveCell] = useState<string | null>(null);
   const [activeDirection, setActiveDirection] = useState<'across' | 'down'>('across');
   const [busy, setBusy] = useState<'save' | 'submit' | null>(null);
   const [confirming, setConfirming] = useState<'save' | 'submit' | null>(null);
   const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null);
 
-  const draftKey = `crossword-draft:${quizId}:${userId}`;
+  const draftKey = `crossword-work:${quizId}:${userId}`;
+  // Earlier versions kept only the letters typed since the last Save, under this name.
+  const oldDraftKey = `crossword-draft:${quizId}:${userId}`;
   const [draftLoaded, setDraftLoaded] = useState(false);
   const rows = puzzle.cells.length;
   const cols = puzzle.cells[0]?.length || 0;
   const isCell = (r: number, c: number) => Boolean(puzzle.cells[r]?.[c]);
-  const isLocked = (k: string) => Boolean(locked[k]);
+
+  const clean = (raw: CrosswordLetters) => {
+    const out: CrosswordLetters = {};
+    for (const [k, v] of Object.entries(raw)) {
+      const [r, c] = k.split('-').map(Number);
+      if (isCell(r, c) && /^[A-Z]$/.test(v)) out[k] = v;
+    }
+    return out;
+  };
 
   useEffect(() => {
+    let start: CrosswordLetters = saved;
     try {
-      if (isSubmitted) localStorage.removeItem(draftKey);
-      else {
-        const saved = JSON.parse(localStorage.getItem(draftKey) || '{}') as CrosswordLetters;
-        const clean: CrosswordLetters = {};
-        for (const [k, v] of Object.entries(saved)) {
-          const [r, c] = k.split('-').map(Number);
-          if (isCell(r, c) && /^[A-Z]$/.test(v) && !locked[k]) clean[k] = v;
-        }
-        setDraft(clean);
+      if (isSubmitted) {
+        localStorage.removeItem(draftKey);
+        localStorage.removeItem(oldDraftKey);
+      } else {
+        const work = localStorage.getItem(draftKey);
+        const old = localStorage.getItem(oldDraftKey);
+        if (work) start = clean(JSON.parse(work));
+        else if (old) start = { ...saved, ...clean(JSON.parse(old)) };
+        localStorage.removeItem(oldDraftKey);
       }
     } catch {
       // Private browsing: letters just aren't kept between visits until Save.
     }
+    setLetters(start);
     setDraftLoaded(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draftKey, isSubmitted, locked]);
+  }, [draftKey, isSubmitted, saved]);
+
+  // Squares that differ from what was last saved.
+  const unsaved = Array.from(new Set([...Object.keys(letters), ...Object.keys(saved)])).filter(k => letters[k] !== saved[k]).length;
 
   useEffect(() => {
     if (!draftLoaded || isSubmitted) return;
     try {
-      localStorage.setItem(draftKey, JSON.stringify(draft));
+      if (unsaved) localStorage.setItem(draftKey, JSON.stringify(letters));
+      else localStorage.removeItem(draftKey);
     } catch {
       // see above
     }
-  }, [draft, draftKey, draftLoaded, isSubmitted]);
-
-  const letters: CrosswordLetters = { ...draft, ...locked };
+  }, [letters, unsaved, draftKey, draftLoaded, isSubmitted]);
 
   /** Moves along the word to the next square that can still be typed in. */
   const step = (row: number, col: number, direction: 'across' | 'down', by: 1 | -1) => {
@@ -74,22 +88,20 @@ export function CrosswordClient({ quizId, userId, puzzle, locked, isSubmitted, m
       if (direction === 'across') c += by;
       else r += by;
       if (!isCell(r, c)) return;
-      if (!isLocked(`${r}-${c}`)) {
-        setActiveCell(`${r}-${c}`);
-        return;
-      }
+      setActiveCell(`${r}-${c}`);
+      return;
     }
   };
 
   const type = (row: number, col: number, value: string) => {
     const k = `${row}-${col}`;
-    if (isSubmitted || isLocked(k)) return;
+    if (isSubmitted) return;
     // Capital letters only: anything that isn't a letter is ignored.
     const ch = value.toUpperCase().replace(/[^A-Z]/g, '').slice(-1);
     if (!ch) return;
     setConfirming(null);
     setMessage(null);
-    setDraft(d => ({ ...d, [k]: ch }));
+    setLetters(d => ({ ...d, [k]: ch }));
     step(row, col, activeDirection, 1);
   };
 
@@ -98,8 +110,8 @@ export function CrosswordClient({ quizId, userId, puzzle, locked, isSubmitted, m
     if (e.key === 'Backspace') {
       e.preventDefault();
       if (isSubmitted) return;
-      if (draft[k]) {
-        setDraft(d => {
+      if (letters[k]) {
+        setLetters(d => {
           const next = { ...d };
           delete next[k];
           return next;
@@ -127,7 +139,7 @@ export function CrosswordClient({ quizId, userId, puzzle, locked, isSubmitted, m
     [...puzzle.across, ...puzzle.down].find(c => c.row === row && c.col === col)?.number ?? null;
 
   const send = async (what: 'save' | 'submit') => {
-    if (confirming !== what) {
+    if (what === 'submit' && confirming !== what) {
       setConfirming(what);
       return;
     }
@@ -145,22 +157,20 @@ export function CrosswordClient({ quizId, userId, puzzle, locked, isSubmitted, m
     } catch {
       // nothing to clear
     }
-    setDraft({});
-    setMessage({ text: what === 'save' ? 'Saved. Your letters are locked in: you can leave and carry on later.' : 'Crossword submitted.' });
+    setMessage({ text: what === 'save' ? 'Saved. You can leave and carry on later, and still change any letter until you submit.' : 'Crossword submitted.' });
     router.refresh();
   };
 
   const total = puzzle.cells.flat().filter(Boolean).length;
   const filled = Object.keys(letters).length;
-  const unsaved = Object.keys(draft).length;
 
   return (
     <div className="space-y-6">
       <div className="surface">
         {!isSubmitted && (
           <p className="ink-soft mb-4 text-center text-sm">
-            Tap a square and type. Letters are always capitals. Use the arrow keys to move; the space bar switches between across and down. Grey squares
-            were saved and can’t be changed.
+            Tap a square and type. Letters are always capitals. Use the arrow keys to move; the space bar switches between across and down. You can change any
+            letter, even after saving, until you submit.
           </p>
         )}
         <div className="flex justify-center overflow-x-auto pb-2">
@@ -172,7 +182,6 @@ export function CrosswordClient({ quizId, userId, puzzle, locked, isSubmitted, m
                   if (!isCell(row, col)) return <div key={col} className="h-10 w-10 sm:h-12 sm:w-12" />;
                   const num = clueNumber(row, col);
                   const active = activeCell === k;
-                  const lockedHere = isLocked(k);
                   return (
                     <div key={col} className="relative h-10 w-10 border border-stone-500 sm:h-12 sm:w-12 dark:border-[#34407a]">
                       {num && <span className="pointer-events-none absolute left-0.5 top-0 text-[10px] font-bold text-stone-500 dark:text-stone-400">{num}</span>}
@@ -185,8 +194,8 @@ export function CrosswordClient({ quizId, userId, puzzle, locked, isSubmitted, m
                         spellCheck={false}
                         maxLength={2}
                         value={letters[k] || ''}
-                        readOnly={isSubmitted || lockedHere}
-                        aria-label={`Row ${row + 1}, column ${col + 1}${lockedHere ? ', saved' : ''}`}
+                        readOnly={isSubmitted}
+                        aria-label={`Row ${row + 1}, column ${col + 1}`}
                         onChange={e => type(row, col, e.target.value)}
                         onKeyDown={e => onKeyDown(e, row, col)}
                         onFocus={() => setActiveCell(k)}
@@ -194,9 +203,7 @@ export function CrosswordClient({ quizId, userId, puzzle, locked, isSubmitted, m
                           if (el && active && document.activeElement !== el) el.focus();
                         }}
                         className={`h-full w-full text-center text-lg font-bold uppercase outline-none transition-colors sm:text-xl ${
-                          lockedHere
-                            ? 'bg-stone-200 text-stone-600 dark:bg-[#2a3160] dark:text-stone-300'
-                            : active
+                          active
                               ? 'bg-amber-100 text-stone-800 dark:bg-[#3a3260] dark:text-parchment'
                               : 'bg-[#fffaf0] text-stone-800 dark:bg-[#1a2148] dark:text-parchment'
                         }`}
@@ -217,18 +224,16 @@ export function CrosswordClient({ quizId, userId, puzzle, locked, isSubmitted, m
             <>
               <div className="flex flex-wrap justify-center gap-3">
                 <button type="button" onClick={() => send('save')} disabled={busy !== null || unsaved === 0} className="btn-ghost px-6 py-3">
-                  {busy === 'save' ? 'Saving…' : confirming === 'save' ? 'Yes, save and lock' : 'Save'}
+                  {busy === 'save' ? 'Saving…' : 'Save'}
                 </button>
                 <button type="button" onClick={() => send('submit')} disabled={busy !== null} className="btn-sea px-8 py-3">
                   {busy === 'submit' ? 'Submitting…' : confirming === 'submit' ? 'Yes, submit for good' : 'Submit the crossword'}
                 </button>
               </div>
               <p className="ink-soft mt-3 text-xs">
-                {confirming === 'save'
-                  ? `Saving locks the ${unsaved} new letter${unsaved === 1 ? '' : 's'} you typed: you won’t be able to change them. Then you can leave and carry on later.`
-                  : confirming === 'submit'
+                {confirming === 'submit'
                     ? `You filled ${filled} of ${total} squares. Submitting is final. 10 marks only if every square is right, otherwise 0.`
-                    : `${filled}/${total} squares filled${unsaved ? ` · ${unsaved} not saved yet` : ''} · no time limit · 10 marks if every square is right, otherwise 0`}
+                    : `${filled}/${total} squares filled${unsaved ? ` · ${unsaved} change${unsaved === 1 ? '' : 's'} not saved yet` : ''} · no time limit · 10 marks if every square is right, otherwise 0`}
               </p>
               {confirming && (
                 <button type="button" onClick={() => setConfirming(null)} className="btn-ghost btn-sm mt-2">

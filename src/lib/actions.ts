@@ -263,8 +263,8 @@ async function crosswordFor(quizId: number): Promise<PuzzleData | null> {
 }
 
 /**
- * Saves a member's crossword letters. Letters saved before are locked: they are kept as they were,
- * whatever the phone sends. With submit, the crossword is marked and closed for good.
+ * Saves a member's crossword letters, replacing what was saved before: any letter can be changed
+ * until the crossword is submitted. With submit, the crossword is marked and closed for good.
  */
 async function storeCrossword(quizId: number, letters: unknown, submit: boolean): Promise<Result> {
   const user = await session();
@@ -279,13 +279,7 @@ async function storeCrossword(quizId: number, letters: unknown, submit: boolean)
   ).rows[0];
   if (saved && Number(saved.submitted) === 1) return { error: 'You have already submitted this crossword' };
 
-  let locked = {};
-  try {
-    locked = saved ? JSON.parse(String(saved.progress_data)) : {};
-  } catch {
-    locked = {};
-  }
-  const merged = { ...cleanLetters(puzzle, letters), ...cleanLetters(puzzle, locked) };
+  const merged = cleanLetters(puzzle, letters);
   const completed = submit && crosswordAllCorrect(puzzle, merged);
 
   await db.execute({
@@ -303,7 +297,7 @@ async function storeCrossword(quizId: number, letters: unknown, submit: boolean)
   return { success: true };
 }
 
-/** Save: stores the letters typed so far and locks them, so the member can leave and come back. */
+/** Save: stores the letters typed so far, so the member can leave and come back. They can still be changed. */
 export async function saveCrossword(quizId: number, letters: Record<string, string>): Promise<Result> {
   return storeCrossword(quizId, letters, false);
 }
