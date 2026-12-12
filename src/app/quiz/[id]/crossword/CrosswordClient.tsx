@@ -2,6 +2,7 @@
 
 import { saveCrossword, submitCrossword } from '@/lib/actions';
 import type { CrosswordLetters, PublicPuzzle } from '@/lib/crossword';
+import { CHECKPOINTS } from '@/components/journey/DesertScene';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -281,15 +282,15 @@ export function CrosswordClient({ quizId, userId, puzzle, saved, isSubmitted, is
   );
 }
 
-/** Shown once the last crossword of the journey is submitted. */
+/** Shown once the last crossword of the journey is submitted. Names the map's last checkpoint, whatever it is called. */
 function JourneyEnd() {
+  const lastPlace = CHECKPOINTS[CHECKPOINTS.length - 1].place;
   return (
     <div className="mt-4 w-full max-w-xl rounded-2xl border border-gold/50 bg-gradient-to-b from-amber-50 to-[#fff4dc] px-6 py-8 text-center shadow-lg dark:from-[#2a2350] dark:to-[#1a2148]">
       <p className="text-5xl">🏔️</p>
-      <h2 className="mt-3 font-display text-3xl font-bold text-gold-gradient">You have reached Mount Sinai!</h2>
+      <h2 className="mt-3 font-display text-3xl font-bold text-gold-gradient">You have reached {lastPlace}!</h2>
       <p className="ink-muted mt-4 font-serif">
-        You have walked the whole journey: from the burning bush, through the plagues and the Passover night, across the Red Sea and on to the
-        mountain of God.
+        You have walked the whole journey, from slavery in Egypt all the way to the mountain of God.
       </p>
       <p className="ink-muted mt-3 font-serif">
         Thank you for taking part: for every quiz, every learning you shared with your team and every crossword.
