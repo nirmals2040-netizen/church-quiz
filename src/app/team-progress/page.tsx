@@ -96,7 +96,6 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
               <>
                 <p className="ink-soft text-xs uppercase tracking-widest">Team rank</p>
                 <p className="mt-1 font-display text-3xl font-bold text-gold-dark dark:text-gold">#{standing?.rank ?? '–'}</p>
-                <p className="ink-soft text-xs">The team score is sealed until the admin reveals it</p>
               </>
             )}
           </div>
