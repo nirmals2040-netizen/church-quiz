@@ -111,7 +111,7 @@ export function SealedTablets({ placeName }: { placeName: string }) {
 
       <h3 className="mt-4 text-center font-display text-3xl font-bold text-gold-gradient">This checkpoint is sealed</h3>
       <p className="mt-2 max-w-sm text-center font-serif text-parchment/80">
-        {placeName} is still sealed. It will open when your leaders unseal this part of the journey.
+        {placeName} is still sealed. It will open soon.
       </p>
       <p className="mt-3 text-center font-serif text-sm italic text-parchment/50">
         &ldquo;Tablets of stone, written with the finger of God.&rdquo; &mdash; Exodus 31:18
