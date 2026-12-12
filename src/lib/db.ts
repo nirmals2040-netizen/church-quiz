@@ -1,6 +1,6 @@
 import { createClient, Client } from '@libsql/client';
 import { rescoreQuiz } from './rescore';
-import { buildCrossword, entriesFromPuzzle, isValidPuzzle, puzzleMatchesClues, QUIZ3_CROSSWORD, SAMPLE_CROSSWORD } from './crossword';
+import { buildCrossword, entriesFromPuzzle, isValidPuzzle, puzzleMatchesClues, QUIZ3_CROSSWORD, QUIZ4_CROSSWORD, QUIZ5_CROSSWORD, SAMPLE_CROSSWORD } from './crossword';
 
 let db: Client | null = null;
 
@@ -494,27 +494,34 @@ async function setupDb() {
     });
   }
 
-  await addQuiz3Crossword(db);
+  await addStarterCrosswords(db);
 
   return db;
 }
 
 /**
- * One time only: give Quiz 3 (Exodus 9-12) a crossword if it has none yet. A setting records that
- * this was done, so a crossword the admin later removes or changes is left as the admin made it.
+ * One time only per quiz: give Quizzes 3, 4 and 5 a crossword if they have none yet. A setting records
+ * that each was done, so a crossword the admin later removes or changes is left as the admin made it.
  */
-async function addQuiz3Crossword(db: Client) {
-  const done = await db.execute("SELECT value FROM settings WHERE key = 'quiz3_crossword_added'");
-  if (done.rows.length) return;
-  const quiz = await db.execute('SELECT id FROM quizzes WHERE sort_order = 3 ORDER BY id LIMIT 1');
-  if (!quiz.rows.length) return;
-  const quizId = Number(quiz.rows[0].id);
-  const puzzle = buildCrossword(QUIZ3_CROSSWORD).puzzle;
-  if (puzzle) {
-    await db.execute({
-      sql: 'INSERT INTO crossword_puzzles (quiz_id, puzzle_data) VALUES (?, ?) ON CONFLICT(quiz_id) DO NOTHING',
-      args: [quizId, JSON.stringify(puzzle)],
-    });
+const STARTER_CROSSWORDS = [
+  { sortOrder: 3, flag: 'quiz3_crossword_added', entries: QUIZ3_CROSSWORD },
+  { sortOrder: 4, flag: 'quiz4_crossword_added', entries: QUIZ4_CROSSWORD },
+  { sortOrder: 5, flag: 'quiz5_crossword_added', entries: QUIZ5_CROSSWORD },
+];
+
+async function addStarterCrosswords(db: Client) {
+  for (const { sortOrder, flag, entries } of STARTER_CROSSWORDS) {
+    const done = await db.execute({ sql: 'SELECT value FROM settings WHERE key = ?', args: [flag] });
+    if (done.rows.length) continue;
+    const quiz = await db.execute({ sql: 'SELECT id FROM quizzes WHERE sort_order = ? ORDER BY id LIMIT 1', args: [sortOrder] });
+    if (!quiz.rows.length) continue;
+    const puzzle = buildCrossword(entries).puzzle;
+    if (puzzle) {
+      await db.execute({
+        sql: 'INSERT INTO crossword_puzzles (quiz_id, puzzle_data) VALUES (?, ?) ON CONFLICT(quiz_id) DO NOTHING',
+        args: [Number(quiz.rows[0].id), JSON.stringify(puzzle)],
+      });
+    }
+    await db.execute({ sql: "INSERT INTO settings (key, value) VALUES (?, '1') ON CONFLICT(key) DO NOTHING", args: [flag] });
   }
-  await db.execute("INSERT INTO settings (key, value) VALUES ('quiz3_crossword_added', '1') ON CONFLICT(key) DO NOTHING");
 }
