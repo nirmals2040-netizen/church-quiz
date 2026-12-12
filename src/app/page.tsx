@@ -135,7 +135,7 @@ export default async function HomePage() {
             <Link
               href="/leaderboard"
               className="group rounded-xl border border-gold/30 bg-black/20 px-4 py-1.5 text-center transition-all duration-300 hover:-translate-y-0.5 hover:border-gold/60 hover:bg-black/30"
-              title={scoresShown || session.is_admin ? "Your team's score: the average of all its members" : 'Your team’s rank. Team scores are sealed until the admin reveals them.'}
+              title={scoresShown || session.is_admin ? "Your team's score: the average of all its members" : 'Your team’s rank'}
             >
               {scoresShown || session.is_admin ? (
                 <>
