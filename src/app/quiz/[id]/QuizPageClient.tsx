@@ -39,13 +39,14 @@ function Rules() {
   return (
     <div className="surface mb-6">
       <h2 className="ink font-display text-xl font-bold">How marks are given</h2>
-      <div className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
+      <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
         <p className="surface-inset ink-muted px-3 py-2"><b className="text-green-700 dark:text-green-400">+4</b> right answer</p>
-        <p className="surface-inset ink-muted px-3 py-2"><b className="text-red-600 dark:text-red-400">−1</b> wrong answer</p>
+        <p className="surface-inset ink-muted px-3 py-2"><b className="text-green-700 dark:text-green-400">+1</b> for each correct option, if you chose only some (multiple choice)</p>
+        <p className="surface-inset ink-muted px-3 py-2"><b className="text-red-600 dark:text-red-400">−1</b> wrong answer, or any wrong option chosen</p>
         <p className="surface-inset ink-muted px-3 py-2"><b className="ink">0</b> left blank</p>
       </div>
       <ul className="ink-muted mt-3 list-disc space-y-1 pl-5 text-sm">
-        <li><b>Multiple choice:</b> a question can have more than one correct option. Choose every option you think is right; there are no part marks.</li>
+        <li><b>Multiple choice:</b> a question can have more than one correct option. Choose every option you think is right.</li>
         <li><b>Fill in the blank:</b> capitals don’t matter, but spelling does. Type carefully.</li>
       </ul>
       <p className="ink-muted mt-3 text-sm">

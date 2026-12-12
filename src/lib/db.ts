@@ -1,4 +1,5 @@
 import { createClient, Client } from '@libsql/client';
+import { rescoreQuiz } from './rescore';
 import { buildCrossword, entriesFromPuzzle, isValidPuzzle, puzzleMatchesClues, SAMPLE_CROSSWORD } from './crossword';
 
 let db: Client | null = null;
@@ -41,6 +42,7 @@ async function addColumn(db: Client, table: string, column: string, definition: 
  * - settings: site-wide switches such as whether team scores are shown on the leaderboard
  * - login_attempts: wrong-password count per sign-in name, for the 15-minute lockout
  * - crossword_puzzles: a puzzle whose squares don't match its clues is laid out again from its words
+ * - settings.marking_version: when the marking rules change, every saved quiz is re-marked once
  * - questions.kind: 'mcq' (options, accepted answers as sets of options) or 'blank' (fill in the
  *   blank, accepted answers as words); earlier questions are all multiple choice
  * - crossword_progress.submitted: missing from databases made by the first versions of the app;
@@ -62,6 +64,18 @@ async function migrate(db: Client) {
     )
   `);
   await addColumn(db, 'questions', 'kind', "TEXT NOT NULL DEFAULT 'mcq'");
+
+  // When the marking rules change, re-mark every saved quiz once so old submissions follow them.
+  const MARKING_VERSION = '3'; // 3: part marks (+1 per option) and +4 for any pick holding a whole answer with nothing wrong
+  const marking = await db.execute("SELECT value FROM settings WHERE key = 'marking_version'");
+  if (String(marking.rows[0]?.value ?? '') !== MARKING_VERSION) {
+    const taken = await db.execute('SELECT DISTINCT quiz_id FROM quiz_submissions');
+    for (const row of taken.rows) await rescoreQuiz(db, Number(row.quiz_id));
+    await db.execute({
+      sql: "INSERT INTO settings (key, value) VALUES ('marking_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      args: [MARKING_VERSION],
+    });
+  }
 
   // The sample crossword of the first versions had squares that didn't match its clues, so it could
   // never be solved. Lay out any such puzzle again from its words.

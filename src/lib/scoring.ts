@@ -1,12 +1,14 @@
 /*
- * Marking. Every question is all or nothing:
- *   a right answer       +4
- *   a wrong answer       -1
- *   left blank            0
+ * Marking:
+ *   a right answer                                  +4
+ *   part of a right answer, nothing wrong (MCQ)     +1 for each option picked
+ *   a wrong answer                                  -1
+ *   left blank                                       0
  *
  * Multiple choice: the admin lists the accepted answers, each a set of options, e.g. "A and C" or
- * "D". A pick is right when it is exactly one of those sets, or several of them together (so with
- * "A and C" or "D" accepted, A+C, D and A+C+D are all right; A alone, C alone or A+D are wrong).
+ * "D". An option is wrong when it is in none of them (B here); picking any wrong option gives -1.
+ * Otherwise a pick that holds a whole accepted answer gets +4 (A+C, D, A+C+D, A+D), and a pick that
+ * holds none gets +1 for each option (A alone, C alone).
  *
  * Fill in the blank: the admin lists the accepted answers. Capitals and extra spaces don't matter;
  * spelling must be exact.
@@ -47,14 +49,17 @@ export function parseBlankAnswers(raw: unknown): string[] {
 
 export const normalizeBlank = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase();
 
-/** +4 when the pick is one accepted set or several together, -1 otherwise, 0 when nothing is picked. */
+/**
+ * -1 when any picked option is in no accepted answer; otherwise +4 when the pick holds a whole
+ * accepted answer, else +1 for each option picked. 0 when nothing is picked.
+ */
 export function scoreMcq(sets: number[][], chosen: number[]): number {
   const picked = Array.from(new Set(chosen));
   if (picked.length === 0) return 0;
-  // Every accepted set the member fully picked; together they must make up the whole pick.
-  const covered = new Set<number>();
-  for (const set of sets) if (set.every(o => picked.includes(o))) set.forEach(o => covered.add(o));
-  return covered.size > 0 && picked.every(o => covered.has(o)) ? FULL_MARKS : WRONG_MARKS;
+  const rightOptions = new Set(sets.flat());
+  if (picked.some(o => !rightOptions.has(o))) return WRONG_MARKS;
+  if (sets.some(set => set.every(o => picked.includes(o)))) return FULL_MARKS;
+  return picked.length;
 }
 
 export function scoreBlank(accepted: string[], typed: string): number {
