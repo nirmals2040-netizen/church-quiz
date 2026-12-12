@@ -180,8 +180,8 @@ function QuestionForm({ initial, onSave, onCancel, saving }: { initial?: AdminQu
 
           <p className="label mt-4">Accepted answers</p>
           <p className="ink-soft mb-2 text-xs">
-            Tick the options that make up each accepted answer. A member gets +4 if they pick exactly one accepted answer, or several of them together
-            (with “A + C” or “D”, picking A + C, D or A + C + D all get +4). Anything else is −1; picking nothing is 0.
+            Tick the options that make up each accepted answer. With “A + C” or “D”: A + C, D, A + D or A + C + D get +4 (a whole answer, nothing
+            wrong); A alone or C alone get +1 (part of an answer); anything with B (in no answer) gets −1; picking nothing is 0.
           </p>
           <div className="space-y-2">
             {sets.map((set, si) => (
