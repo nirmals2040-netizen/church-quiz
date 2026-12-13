@@ -546,6 +546,11 @@ async function addPracticeQuiz(db: Client) {
     { kind: 'blank', text: 'The tenth plague struck down every ______ in Egypt.', options: [], correct: ['firstborn', 'first born', 'first-born'] },
     { kind: 'mcq', text: 'Which sea did Israel cross on dry ground?', options: ['The Dead Sea', 'The Sea of Galilee', 'The Red Sea', 'The Great Sea'], correct: [[2]] },
     { kind: 'blank', text: 'God fed Israel in the wilderness with bread from heaven called ______.', options: [], correct: ['manna'] },
+    { kind: 'mcq', text: 'How many plagues did God send on Egypt?', options: ['Seven', 'Ten', 'Twelve', 'Forty'], correct: [[1]] },
+    { kind: 'mcq', text: "Who was Moses' brother, who spoke to Pharaoh for him?", options: ['Joshua', 'Caleb', 'Aaron', 'Hur'], correct: [[2]] },
+    { kind: 'mcq', text: 'Which of these were plagues on Egypt? (Pick every right one.)', options: ['Frogs', 'Locusts', 'Snakes', 'Hail'], correct: [[0, 1, 3]] },
+    { kind: 'blank', text: 'The LORD went before Israel in a pillar of cloud by day and a pillar of ______ by night.', options: [], correct: ['fire'] },
+    { kind: 'blank', text: "Moses' father-in-law, the priest of Midian, was called ______.", options: [], correct: ['Jethro', 'Reuel'] },
   ];
   for (const [i, q] of questions.entries()) {
     await db.execute({
