@@ -17,11 +17,11 @@ export default async function CrosswordPage({ params }: { params: { id: string }
 
   const quizId = parseInt(params.id);
   const db = getDb();
-  const quiz = (await db.execute({ sql: 'SELECT title, passage_ref, marks_unlocked, sort_order FROM quizzes WHERE id = ?', args: [quizId] })).rows[0];
+  const quiz = (await db.execute({ sql: 'SELECT title, passage_ref, marks_unlocked, sort_order, is_practice FROM quizzes WHERE id = ?', args: [quizId] })).rows[0];
   if (!quiz) redirect('/');
   // The last checkpoint of the journey: finishing its crossword ends the journey.
-  const lastOrder = Number((await db.execute('SELECT MAX(sort_order) AS n FROM quizzes')).rows[0].n);
-  const isFinal = Number(quiz.sort_order) === lastOrder;
+  const lastOrder = Number((await db.execute('SELECT MAX(sort_order) AS n FROM quizzes WHERE is_practice = 0')).rows[0].n);
+  const isFinal = Number(quiz.is_practice) !== 1 && Number(quiz.sort_order) === lastOrder;
 
   const [quizDone, learningDone, puzzleRow, progressRow] = await Promise.all([
     hasSubmittedQuiz(user.id, quizId),

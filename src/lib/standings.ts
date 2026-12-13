@@ -2,8 +2,11 @@ import type { Client } from '@libsql/client';
 import { CROSSWORD_MARKS } from './scoring';
 
 /** Each member's crossword marks: 10 for every submitted crossword with every square right. */
+/** Quizzes that count: the practice quiz never adds to anyone's marks. */
+export const COUNTED_QUIZ = 'quiz_id IN (SELECT id FROM quizzes WHERE is_practice = 0)';
+
 export const CROSSWORD_TOTALS = `SELECT user_id, SUM(CASE WHEN submitted = 1 AND completed = 1 THEN ${CROSSWORD_MARKS} ELSE 0 END) AS total
-  FROM crossword_progress GROUP BY user_id`;
+  FROM crossword_progress WHERE ${COUNTED_QUIZ} GROUP BY user_id`;
 
 export interface TeamStanding {
   id: number;
@@ -29,7 +32,7 @@ export async function getStandings(db: Client): Promise<TeamStanding[]> {
     FROM teams t
     LEFT JOIN users u ON u.team_id = t.id AND u.is_approved = 1 AND u.is_admin = 0
     LEFT JOIN (
-      SELECT user_id, SUM(score) AS total, COUNT(*) AS count FROM quiz_submissions GROUP BY user_id
+      SELECT user_id, SUM(score) AS total, COUNT(*) AS count FROM quiz_submissions WHERE ${COUNTED_QUIZ} GROUP BY user_id
     ) s ON s.user_id = u.id
     LEFT JOIN (${CROSSWORD_TOTALS}) c ON c.user_id = u.id
     GROUP BY t.id

@@ -528,6 +528,25 @@ export async function adminResetUser(userId: number): Promise<Result> {
   return { success: true };
 }
 
+/** Clears everyone's practice answers, learnings and crosswords, so the practice can be run again. */
+export async function adminClearPractice(quizId: number): Promise<Result> {
+  if (!(await admin())) return { error: 'Admin access required' };
+  const db = getDb();
+  const quiz = await db.execute({ sql: 'SELECT is_practice FROM quizzes WHERE id = ?', args: [quizId] });
+  if (!quiz.rows.length || Number(quiz.rows[0].is_practice) !== 1) return { error: 'Only the practice quiz can be cleared' };
+  await db.batch(
+    [
+      { sql: 'DELETE FROM quiz_submissions WHERE quiz_id = ?', args: [quizId] },
+      { sql: 'DELETE FROM quiz_attempts WHERE quiz_id = ?', args: [quizId] },
+      { sql: 'DELETE FROM crossword_progress WHERE quiz_id = ?', args: [quizId] },
+      { sql: 'DELETE FROM learnings WHERE quiz_id = ?', args: [quizId] },
+    ],
+    'write'
+  );
+  revalidatePath('/', 'layout');
+  return { success: true };
+}
+
 export async function adminDeleteUser(userId: number): Promise<Result> {
   const me = await admin();
   if (!me) return { error: 'Admin access required' };
