@@ -6,6 +6,7 @@ import { Fragment, useMemo, useState, useTransition } from 'react';
 import {
   adminAddQuestion,
   adminApproveUser,
+  adminClearPractice,
   adminDeleteCrossword,
   adminDeleteQuestion,
   adminDeleteTeam,
@@ -47,6 +48,8 @@ export interface AdminQuiz {
   open: boolean;
   answers: boolean;
   marks: boolean;
+  /** The practice quiz: never on the map and never counted for marks. */
+  practice: boolean;
   crossword: PuzzleData | null;
   questions: AdminQuestion[];
 }
@@ -362,7 +365,10 @@ function QuizCard({ quiz }: { quiz: AdminQuiz }) {
     <div className="surface">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="ink font-display text-xl font-bold">{quiz.title}</h3>
+          <h3 className="ink font-display text-xl font-bold">
+            {quiz.title}
+            {quiz.practice && <span className="chip-amber ml-2 align-middle text-xs">Practice · doesn’t count</span>}
+          </h3>
           <p className="ink-soft text-sm">
             {quiz.passageRef} · {quiz.questions.length} question{quiz.questions.length === 1 ? '' : 's'} · {quiz.crossword ? 'crossword ready' : 'no crossword'}
           </p>
@@ -377,6 +383,21 @@ function QuizCard({ quiz }: { quiz: AdminQuiz }) {
         <Switch on={quiz.answers} disabled={pending} onChange={v => run(() => adminSetQuizFlag(quiz.id, 'answers', v))} label={quiz.answers ? 'Answer key shown' : 'Answer key hidden'} hint="After submitting, members see which options were correct." />
         <Switch on={quiz.marks} disabled={pending} onChange={v => run(() => adminSetQuizFlag(quiz.id, 'marks', v))} label={quiz.marks ? 'Marks shown' : 'Marks hidden'} hint="Members see their own marks, and captains see team stats." />
       </div>
+      {quiz.practice && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <p className="ink-soft text-xs">
+            While open, members see a practice banner above the map. It never counts for marks, the leaderboard or Team Progress.
+          </p>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => confirm('Clear everyone’s practice answers, learnings and crosswords so they can try it again?') && run(() => adminClearPractice(quiz.id))}
+            className="btn-ghost btn-sm text-red-700 dark:text-red-400"
+          >
+            Clear practice answers
+          </button>
+        </div>
+      )}
       <ErrorNote error={error} />
 
       <AnimatePresence initial={false}>

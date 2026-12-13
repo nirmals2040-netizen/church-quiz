@@ -79,8 +79,8 @@ export default async function HomePage() {
 
   // Logged in: the journey map
   const db = getDb();
-  const [quizzes, submissions, crosswords, puzzles, learnings, standings, pending, scoresShown] = await Promise.all([
-    db.execute('SELECT id, title, passage_ref, is_unlocked, marks_unlocked FROM quizzes ORDER BY sort_order'),
+  const [quizzes, submissions, crosswords, puzzles, learnings, standings, pending, scoresShown, practice] = await Promise.all([
+    db.execute('SELECT id, title, passage_ref, is_unlocked, marks_unlocked FROM quizzes WHERE is_practice = 0 ORDER BY sort_order'),
     db.execute({ sql: 'SELECT quiz_id, score FROM quiz_submissions WHERE user_id = ?', args: [session.id] }),
     db.execute({ sql: 'SELECT quiz_id, completed FROM crossword_progress WHERE user_id = ? AND submitted = 1', args: [session.id] }),
     db.execute('SELECT quiz_id FROM crossword_puzzles'),
@@ -90,6 +90,7 @@ export default async function HomePage() {
       ? db.execute('SELECT COUNT(*) AS n FROM users WHERE is_approved = 0 OR reset_requested_at IS NOT NULL')
       : Promise.resolve(null),
     getSetting(db, 'team_scores_shown'),
+    db.execute('SELECT id, title FROM quizzes WHERE is_practice = 1 AND is_unlocked = 1 ORDER BY id LIMIT 1'),
   ]);
 
   const ids = (rows: typeof crosswords.rows) => new Set(rows.map(r => Number(r.quiz_id)));
@@ -183,7 +184,48 @@ export default async function HomePage() {
         </div>
       </header>
 
+      {practice.rows[0] && (
+        <PracticeBanner
+          quizId={Number(practice.rows[0].id)}
+          title={String(practice.rows[0].title)}
+          quizDone={submissions.rows.some(r => Number(r.quiz_id) === Number(practice.rows[0].id))}
+          learningDone={learningDone.has(Number(practice.rows[0].id))}
+          hasCrossword={hasPuzzle.has(Number(practice.rows[0].id))}
+          crosswordDone={crosswordDone.has(Number(practice.rows[0].id))}
+        />
+      )}
+
       <JourneyMap quizzes={journey} userId={session.id} />
     </main>
+  );
+}
+
+/** The practice run: a quiz to try the app with. It isn't on the map and never counts for anyone's marks. */
+function PracticeBanner(p: { quizId: number; title: string; quizDone: boolean; learningDone: boolean; hasCrossword: boolean; crosswordDone: boolean }) {
+  const next = !p.quizDone
+    ? { href: `/quiz/${p.quizId}`, label: 'Start the practice' }
+    : !p.learningDone
+      ? { href: `/quiz/${p.quizId}/learnings`, label: 'Share a practice learning' }
+      : p.hasCrossword && !p.crosswordDone
+        ? { href: `/quiz/${p.quizId}/crossword`, label: 'Try the practice crossword' }
+        : null;
+  return (
+    <div className="relative z-20 mx-auto mt-4 max-w-7xl px-4">
+      <div className="flex flex-col items-start gap-3 rounded-2xl border border-sky-400/50 bg-sky-50/90 px-5 py-4 shadow sm:flex-row sm:items-center sm:justify-between dark:bg-[#15204a]/90">
+        <div>
+          <p className="font-display text-lg font-bold text-sky-900 dark:text-sky-100">🧭 {p.title}</p>
+          <p className="text-sm text-sky-900/80 dark:text-sky-100/80">
+            A practice run to get to know the app. It doesn&apos;t count for any marks or for your team.
+          </p>
+        </div>
+        {next ? (
+          <Link href={next.href} className="btn-sea whitespace-nowrap px-5 py-2">
+            {next.label}
+          </Link>
+        ) : (
+          <span className="chip-green">Practice done ✓</span>
+        )}
+      </div>
+    </div>
   );
 }

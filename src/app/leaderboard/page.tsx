@@ -16,7 +16,7 @@ export default async function LeaderboardPage() {
   const db = getDb();
   const [standings, quizzes, scoresShown] = await Promise.all([
     getStandings(db),
-    db.execute('SELECT COUNT(*) AS n FROM quizzes WHERE is_unlocked = 1'),
+    db.execute('SELECT COUNT(*) AS n FROM quizzes WHERE is_unlocked = 1 AND is_practice = 0'),
     getSetting(db, 'team_scores_shown'),
   ]);
 

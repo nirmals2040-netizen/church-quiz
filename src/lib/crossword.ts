@@ -254,6 +254,15 @@ export const QUIZ3_CROSSWORD: WordEntry[] = [
   { answer: 'HAIL', clue: 'The seventh plague, with fire running along the ground (Exodus 9:23)' },
 ];
 
+/** A small crossword for the practice quiz. */
+export const PRACTICE_CROSSWORD: WordEntry[] = [
+  { answer: 'PHARAOH', clue: 'King of Egypt who would not let the people go' },
+  { answer: 'MOSES', clue: 'Drawn out of the water as a baby (Exodus 2:10)' },
+  { answer: 'EGYPT', clue: 'The land where Israel was enslaved' },
+  { answer: 'MANNA', clue: 'Bread from heaven in the wilderness (Exodus 16:31)' },
+  { answer: 'SINAI', clue: 'The mountain where the LORD gave the Ten Commandments' },
+];
+
 /** A crossword for Quiz 4 (Exodus 13-16). */
 export const QUIZ4_CROSSWORD: WordEntry[] = [
   { answer: 'CORIANDER', clue: 'Manna was like ___ seed, white (Exodus 16:31)' },

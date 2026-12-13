@@ -35,7 +35,7 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
   const team = teamsResult.rows.find(t => Number(t.id) === teamId)!;
 
   const [quizzes, members, submissions, standings, scoresShown, puzzles, crosswords] = await Promise.all([
-    db.execute('SELECT id, title, passage_ref, marks_unlocked FROM quizzes ORDER BY sort_order'),
+    db.execute('SELECT id, title, passage_ref, marks_unlocked FROM quizzes WHERE is_practice = 0 ORDER BY sort_order'),
     db.execute({
       sql: `SELECT id, name, username, team_role FROM users
             WHERE team_id = ? AND is_approved = 1 AND is_admin = 0

@@ -2,7 +2,7 @@ import { getDb, initDb } from '@/lib/db';
 import { getSession } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { getStandings } from '@/lib/standings';
+import { COUNTED_QUIZ, getStandings } from '@/lib/standings';
 import { getSetting } from '@/lib/settings';
 import { isValidPuzzle, PuzzleData } from '@/lib/crossword';
 import { CROSSWORD_MARKS, parseBlankAnswers, parseMcqSets } from '@/lib/scoring';
@@ -21,9 +21,9 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
     db.execute('SELECT id, quiz_id, kind, question_text, options, correct_options FROM questions ORDER BY quiz_id, sort_order'),
     db.execute('SELECT quiz_id, puzzle_data FROM crossword_puzzles'),
     db.execute(`SELECT u.id, u.name, u.username, u.team_id, u.is_admin, u.team_role, u.is_approved, u.created_at, u.reset_requested_at, t.name AS team_name,
-                  (SELECT COUNT(*) FROM quiz_submissions WHERE user_id = u.id) AS quiz_count,
-                  (SELECT COALESCE(SUM(score), 0) FROM quiz_submissions WHERE user_id = u.id)
-                    + (SELECT COALESCE(SUM(CASE WHEN submitted = 1 AND completed = 1 THEN ${CROSSWORD_MARKS} ELSE 0 END), 0) FROM crossword_progress WHERE user_id = u.id) AS total_score
+                  (SELECT COUNT(*) FROM quiz_submissions WHERE user_id = u.id AND ${COUNTED_QUIZ}) AS quiz_count,
+                  (SELECT COALESCE(SUM(score), 0) FROM quiz_submissions WHERE user_id = u.id AND ${COUNTED_QUIZ})
+                    + (SELECT COALESCE(SUM(CASE WHEN submitted = 1 AND completed = 1 THEN ${CROSSWORD_MARKS} ELSE 0 END), 0) FROM crossword_progress WHERE user_id = u.id AND ${COUNTED_QUIZ}) AS total_score
                 FROM users u JOIN teams t ON t.id = u.team_id
                 ORDER BY u.is_approved, t.id, u.name`),
     db.execute('SELECT team_id, COUNT(*) AS n FROM users GROUP BY team_id'),
@@ -43,6 +43,7 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
     open: Number(q.is_unlocked) === 1,
     answers: Number(q.answers_unlocked) === 1,
     marks: Number(q.marks_unlocked) === 1,
+    practice: Number(q.is_practice) === 1,
     crossword: puzzleOf.get(Number(q.id)) || null,
     questions: questions.rows
       .filter(row => Number(row.quiz_id) === Number(q.id))
