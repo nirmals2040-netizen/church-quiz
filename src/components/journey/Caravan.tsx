@@ -125,32 +125,39 @@ function Sheep({ x, y = 0, delay = 0 }: { x: number; y?: number; delay?: number 
   );
 }
 
+/** The rolling column shared by both pillars: puffs rising and widening into a canopy at the top. */
+const PUFFS = Array.from({ length: 22 }, (_, i) => ({
+  i,
+  cx: Math.sin(i * 1.3) * 12,
+  cy: -66 - i * 15,
+  r: 30 + Math.sin(i * 2.3) * 6 + (i > 17 ? (i - 17) * 9 : 0),
+}));
+const CANOPY = [
+  { cx: -46, cy: -392, rx: 86, ry: 34 },
+  { cx: 40, cy: -402, rx: 80, ry: 32 },
+  { cx: 0, cy: -376, rx: 70, ry: 28 },
+];
+
 /** Pillar of cloud: a column of rolling cloud that spreads into a canopy (Psalm 105:39). */
 export function PillarOfCloud() {
-  const puffs = Array.from({ length: 22 }, (_, i) => i);
   return (
     <g className="pillar-cloud">
       <g filter="url(#cloudSoft)">
         <ellipse cx="0" cy="-60" rx="80" ry="18" fill="rgba(255,255,255,0.45)" />
-        {puffs.map(i => {
-          const y = -66 - i * 15;
-          const r = 30 + Math.sin(i * 2.3) * 6 + (i > 17 ? (i - 17) * 9 : 0);
-          const dx = Math.sin(i * 1.3) * 12;
-          return (
-            <circle
-              key={i}
-              className="cloud-puff"
-              cx={dx}
-              cy={y}
-              r={r}
-              fill={i % 3 === 0 ? '#f6f8fb' : i % 3 === 1 ? '#ffffff' : '#e3e9f0'}
-              style={{ animationDelay: `${-i * 0.45}s` }}
-            />
-          );
-        })}
-        <ellipse cx="-46" cy="-392" rx="86" ry="34" fill="#f4f7fb" />
-        <ellipse cx="40" cy="-402" rx="80" ry="32" fill="#ffffff" />
-        <ellipse cx="0" cy="-376" rx="70" ry="28" fill="#e6ecf2" />
+        {PUFFS.map(({ i, cx, cy, r }) => (
+          <circle
+            key={i}
+            className="cloud-puff"
+            cx={cx}
+            cy={cy}
+            r={r}
+            fill={i % 3 === 0 ? '#f6f8fb' : i % 3 === 1 ? '#ffffff' : '#e3e9f0'}
+            style={{ animationDelay: `${-i * 0.45}s` }}
+          />
+        ))}
+        {CANOPY.map((e, i) => (
+          <ellipse key={i} {...e} fill={['#f4f7fb', '#ffffff', '#e6ecf2'][i]} />
+        ))}
       </g>
       {/* Sunlit edge and soft shadow side for volume */}
       <ellipse cx="-14" cy="-230" rx="22" ry="160" fill="rgba(255,255,255,0.35)" filter="url(#cloudSoft)" />
@@ -159,26 +166,51 @@ export function PillarOfCloud() {
   );
 }
 
-/** Pillar of fire: a tall column of flame giving light by night (Exodus 13:21). */
+/**
+ * Pillar of fire: the same rolling column as the pillar of cloud, burning by night (Exodus 13:21).
+ * Red-orange outside, yellow within and a white-hot core, with a glow on the ground around it.
+ */
 export function PillarOfFire() {
   return (
-    <g className="pillar-fire">
+    <g className="pillar-cloud">
       <ellipse cx="0" cy="-10" rx="340" ry="110" fill="url(#fireGroundGlow)" />
-      <ellipse cx="0" cy="-220" rx="140" ry="300" fill="url(#fireAura)" />
-      <path d="M -34 -70 C -52 -160 -20 -230 -40 -320 C -30 -360 -12 -400 0 -430 C 12 -395 34 -360 40 -318 C 22 -232 54 -160 34 -70 Q 0 -54 -34 -70 Z" fill="#ff7a1a" opacity="0.55" filter="url(#softBlur)" transform="scale(1.25 1.04)" />
-      <g className="fire-flicker">
-        <path d="M -34 -70 C -52 -160 -20 -230 -40 -320 C -30 -360 -12 -400 0 -430 C 12 -395 34 -360 40 -318 C 22 -232 54 -160 34 -70 Q 0 -54 -34 -70 Z" fill="url(#fireOuter)" opacity="0.9" />
-        <path d="M -20 -74 C -30 -150 -6 -220 -18 -300 C -10 -335 -3 -360 2 -385 C 9 -356 20 -330 22 -298 C 10 -220 30 -150 20 -74 Q 0 -64 -20 -74 Z" fill="url(#fireMid)" />
-        <path d="M -8 -78 C -12 -140 2 -200 -4 -260 C 0 -280 3 -296 5 -310 C 9 -290 12 -270 10 -250 C 4 -200 14 -140 8 -78 Q 0 -72 -8 -78 Z" fill="#fff4c2" opacity="0.9" />
+      <ellipse cx="0" cy="-240" rx="170" ry="280" fill="url(#fireAura)" />
+      <g filter="url(#cloudSoft)">
+        <ellipse cx="0" cy="-60" rx="80" ry="18" fill="rgba(255,140,40,0.5)" />
+        {PUFFS.map(({ i, cx, cy, r }) => (
+          <circle
+            key={i}
+            className="cloud-puff"
+            cx={cx}
+            cy={cy}
+            r={r}
+            fill={i % 3 === 0 ? '#ff6a1a' : i % 3 === 1 ? '#ff8a24' : '#e8480f'}
+            style={{ animationDelay: `${-i * 0.45}s` }}
+          />
+        ))}
+        {CANOPY.map((e, i) => (
+          <ellipse key={i} {...e} fill={['#ff7a1f', '#ff9430', '#f05a14'][i]} />
+        ))}
+      </g>
+      <g className="fire-flicker" filter="url(#cloudSoft)">
+        {PUFFS.map(({ i, cx, cy, r }) => (
+          <circle key={i} cx={cx * 0.8} cy={cy} r={r * 0.62} fill={i % 2 ? '#ffb347' : '#ffc857'} />
+        ))}
+        {CANOPY.map((e, i) => (
+          <ellipse key={i} cx={e.cx * 0.8} cy={e.cy + 6} rx={e.rx * 0.6} ry={e.ry * 0.6} fill="#ffc857" />
+        ))}
+        {PUFFS.filter(p => p.i < 20).map(({ i, cx, cy, r }) => (
+          <circle key={i} cx={cx * 0.6} cy={cy} r={r * 0.28} fill="#fff1b8" />
+        ))}
       </g>
       {Array.from({ length: 10 }, (_, i) => (
         <circle
           key={i}
           className="ember"
-          cx={((i * 37) % 70) - 35}
-          cy={-90 - ((i * 53) % 220)}
+          cx={((i * 37) % 90) - 45}
+          cy={-90 - ((i * 53) % 300)}
           r={1.6 + (i % 3) * 0.6}
-          fill="#ffd27a"
+          fill="#ffe08a"
           style={{ animationDelay: `${-i * 0.37}s` }}
         />
       ))}
