@@ -528,37 +528,72 @@ async function addStarterCrosswords(db: Client) {
   }
 }
 
+/** The practice quiz's content: Jonah 1-4, worded as in the NIV (the quiz links to the NIV). */
+const PRACTICE = {
+  title: 'Practice Quiz',
+  passageRef: 'Jonah 1-4',
+  passageText: 'A practice run with the story of Jonah. It does not count for any marks.',
+  // True / False questions are multiple choice with the two options True and False.
+  questions: [
+    { kind: 'mcq', text: 'Where did the LORD tell Jonah to go and preach?', options: ['Tarshish', 'Nineveh', 'Joppa', 'Jerusalem'], correct: [[1]] },
+    { kind: 'mcq', text: 'Where did Jonah try to run away to?', options: ['Nineveh', 'Tarshish', 'Babylon', 'Egypt'], correct: [[1]] },
+    { kind: 'mcq', text: 'Which of these happened on the ship? (Pick every right one.)', options: ['The sailors cast lots', 'Jonah went below deck and fell asleep', 'The ship broke apart and sank', 'The sailors threw Jonah into the sea'], correct: [[0, 1, 3]] },
+    { kind: 'mcq', text: 'How long was Jonah inside the fish?', options: ['One day and one night', 'Three days and three nights', 'Seven days', 'Forty days'], correct: [[1]] },
+    { kind: 'mcq', text: 'True or false: Jonah went down to Joppa and found a ship.', options: ['True', 'False'], correct: [[0]] },
+    { kind: 'mcq', text: 'True or false: The people of Nineveh ignored Jonah’s message.', options: ['True', 'False'], correct: [[1]] },
+    { kind: 'mcq', text: 'True or false: Jonah was happy when God spared Nineveh.', options: ['True', 'False'], correct: [[1]] },
+    { kind: 'mcq', text: 'True or false: God provided a worm that chewed the plant so that it withered.', options: ['True', 'False'], correct: [[0]] },
+    { kind: 'blank', text: '"______ more days and Nineveh will be overthrown." (Write the number.)', options: [], correct: ['Forty', '40'] },
+    { kind: 'blank', text: 'The LORD provided a huge ______ to swallow Jonah.', options: [], correct: ['fish'] },
+    { kind: 'blank', text: 'Jonah was the son of ______.', options: [], correct: ['Amittai'] },
+    { kind: 'blank', text: 'When the sun rose, God provided a scorching ______ wind.', options: [], correct: ['east'] },
+  ] as { kind: 'mcq' | 'blank'; text: string; options: string[]; correct: unknown }[],
+};
+
 /**
- * One time only: a practice quiz to try the app with (and to test the server with everyone at once).
- * It starts closed; the admin opens it. It is never on the map and never counts for anyone's marks.
+ * A practice quiz to try the app with (and to test the server with everyone at once). It starts
+ * closed; the admin opens it. It is never on the map and never counts for anyone's marks.
+ * The quiz is made once; its content is put in once per PRACTICE_VERSION. A new version replaces
+ * the questions and the crossword and clears the practice answers given to the old ones.
  */
+const PRACTICE_VERSION = '2'; // 2: Jonah 1-4 with multiple choice, true / false and fill in the blank
+
 async function addPracticeQuiz(db: Client) {
-  const done = await db.execute("SELECT value FROM settings WHERE key = 'practice_quiz_added'");
-  if (done.rows.length) return;
-  const quiz = await db.execute({
-    sql: `INSERT INTO quizzes (title, passage_ref, passage_text, sort_order, is_unlocked, is_practice) VALUES (?, ?, ?, 0, 0, 1) RETURNING id`,
-    args: ['Practice Quiz', 'Exodus 1-20', 'A short practice run through the whole journey. It does not count for any marks.'],
-  });
-  const quizId = Number(quiz.rows[0].id);
-  const questions: { kind: 'mcq' | 'blank'; text: string; options: string[]; correct: unknown }[] = [
-    { kind: 'mcq', text: 'Who found baby Moses in a basket by the Nile?', options: ["Pharaoh's daughter", 'Miriam', 'Zipporah', 'Jochebed'], correct: [[0]] },
-    { kind: 'mcq', text: 'From what did God speak to Moses on Mount Horeb?', options: ['A whirlwind', 'A burning bush', 'A pillar of salt', 'A cave'], correct: [[1]] },
-    { kind: 'blank', text: 'The tenth plague struck down every ______ in Egypt.', options: [], correct: ['firstborn', 'first born', 'first-born'] },
-    { kind: 'mcq', text: 'Which sea did Israel cross on dry ground?', options: ['The Dead Sea', 'The Sea of Galilee', 'The Red Sea', 'The Great Sea'], correct: [[2]] },
-    { kind: 'blank', text: 'God fed Israel in the wilderness with bread from heaven called ______.', options: [], correct: ['manna'] },
-    { kind: 'mcq', text: 'How many plagues did God send on Egypt?', options: ['Seven', 'Ten', 'Twelve', 'Forty'], correct: [[1]] },
-    { kind: 'mcq', text: "Who was Moses' brother, who spoke to Pharaoh for him?", options: ['Joshua', 'Caleb', 'Aaron', 'Hur'], correct: [[2]] },
-    { kind: 'mcq', text: 'Which of these were plagues on Egypt? (Pick every right one.)', options: ['Frogs', 'Locusts', 'Snakes', 'Hail'], correct: [[0, 1, 3]] },
-    { kind: 'blank', text: 'The LORD went before Israel in a pillar of cloud by day and a pillar of ______ by night.', options: [], correct: ['fire'] },
-    { kind: 'blank', text: "Moses' father-in-law, the priest of Midian, was called ______.", options: [], correct: ['Jethro', 'Reuel'] },
-  ];
-  for (const [i, q] of questions.entries()) {
-    await db.execute({
-      sql: 'INSERT INTO questions (quiz_id, kind, question_text, options, correct_options, sort_order) VALUES (?, ?, ?, ?, ?, ?)',
-      args: [quizId, q.kind, q.text, JSON.stringify(q.options), JSON.stringify(q.correct), i + 1],
+  const version = await db.execute("SELECT value FROM settings WHERE key = 'practice_quiz_version'");
+  if (String(version.rows[0]?.value ?? '') === PRACTICE_VERSION) return;
+
+  let quizId: number;
+  const existing = await db.execute('SELECT id FROM quizzes WHERE is_practice = 1 ORDER BY id LIMIT 1');
+  if (existing.rows.length) {
+    quizId = Number(existing.rows[0].id);
+  } else {
+    const created = await db.execute({
+      sql: `INSERT INTO quizzes (title, passage_ref, passage_text, sort_order, is_unlocked, is_practice) VALUES (?, ?, ?, 0, 0, 1) RETURNING id`,
+      args: [PRACTICE.title, PRACTICE.passageRef, PRACTICE.passageText],
     });
+    quizId = Number(created.rows[0].id);
   }
+
   const puzzle = buildCrossword(PRACTICE_CROSSWORD).puzzle;
-  if (puzzle) await db.execute({ sql: 'INSERT INTO crossword_puzzles (quiz_id, puzzle_data) VALUES (?, ?)', args: [quizId, JSON.stringify(puzzle)] });
-  await db.execute("INSERT INTO settings (key, value) VALUES ('practice_quiz_added', '1') ON CONFLICT(key) DO NOTHING");
+  await db.batch(
+    [
+      { sql: 'UPDATE quizzes SET title = ?, passage_ref = ?, passage_text = ? WHERE id = ?', args: [PRACTICE.title, PRACTICE.passageRef, PRACTICE.passageText, quizId] },
+      { sql: 'DELETE FROM quiz_submissions WHERE quiz_id = ?', args: [quizId] },
+      { sql: 'DELETE FROM quiz_attempts WHERE quiz_id = ?', args: [quizId] },
+      { sql: 'DELETE FROM learnings WHERE quiz_id = ?', args: [quizId] },
+      { sql: 'DELETE FROM crossword_progress WHERE quiz_id = ?', args: [quizId] },
+      { sql: 'DELETE FROM questions WHERE quiz_id = ?', args: [quizId] },
+      { sql: 'DELETE FROM crossword_puzzles WHERE quiz_id = ?', args: [quizId] },
+      ...PRACTICE.questions.map((q, i) => ({
+        sql: 'INSERT INTO questions (quiz_id, kind, question_text, options, correct_options, sort_order) VALUES (?, ?, ?, ?, ?, ?)',
+        args: [quizId, q.kind, q.text, JSON.stringify(q.options), JSON.stringify(q.correct), i + 1],
+      })),
+      ...(puzzle ? [{ sql: 'INSERT INTO crossword_puzzles (quiz_id, puzzle_data) VALUES (?, ?)', args: [quizId, JSON.stringify(puzzle)] }] : []),
+      {
+        sql: "INSERT INTO settings (key, value) VALUES ('practice_quiz_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        args: [PRACTICE_VERSION],
+      },
+    ],
+    'write'
+  );
 }
