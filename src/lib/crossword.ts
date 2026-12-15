@@ -254,13 +254,18 @@ export const QUIZ3_CROSSWORD: WordEntry[] = [
   { answer: 'HAIL', clue: 'The seventh plague, with fire running along the ground (Exodus 9:23)' },
 ];
 
-/** A small crossword for the practice quiz. */
+/** A crossword for the practice quiz (Jonah 1-4, NIV wording). */
 export const PRACTICE_CROSSWORD: WordEntry[] = [
-  { answer: 'PHARAOH', clue: 'King of Egypt who would not let the people go' },
-  { answer: 'MOSES', clue: 'Drawn out of the water as a baby (Exodus 2:10)' },
-  { answer: 'EGYPT', clue: 'The land where Israel was enslaved' },
-  { answer: 'MANNA', clue: 'Bread from heaven in the wilderness (Exodus 16:31)' },
-  { answer: 'SINAI', clue: 'The mountain where the LORD gave the Ten Commandments' },
+  { answer: 'SACKCLOTH', clue: 'The people of Nineveh put this on to show they were sorry (Jonah 3:5)' },
+  { answer: 'TARSHISH', clue: 'Where Jonah tried to run away to, from the LORD (Jonah 1:3)' },
+  { answer: 'NINEVEH', clue: 'The great city God sent Jonah to (Jonah 1:2)' },
+  { answer: 'AMITTAI', clue: 'Jonah\'s father (Jonah 1:1)' },
+  { answer: 'JOPPA', clue: 'The port where Jonah found a ship (Jonah 1:3)' },
+  { answer: 'PLANT', clue: 'God made a leafy one grow up to give Jonah shade (Jonah 4:6)' },
+  { answer: 'FISH', clue: 'The LORD provided a huge one to swallow Jonah (Jonah 1:17)' },
+  { answer: 'EAST', clue: 'God sent a scorching ___ wind on Jonah (Jonah 4:8)' },
+  { answer: 'STORM', clue: 'The LORD sent a violent one on the sea (Jonah 1:4)' },
+  { answer: 'KING', clue: 'He rose from his throne and called a fast in Nineveh (Jonah 3:6-7)' },
 ];
 
 /** A crossword for Quiz 4 (Exodus 13-16). */

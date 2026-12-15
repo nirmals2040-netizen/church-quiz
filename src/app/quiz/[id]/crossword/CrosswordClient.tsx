@@ -175,18 +175,20 @@ export function CrosswordClient({ quizId, userId, puzzle, saved, isSubmitted, is
             letter, even after saving, until you submit.
           </p>
         )}
-        <div className="flex justify-center overflow-x-auto pb-2">
-          <div className="inline-block rounded-lg border-4 border-stone-800 bg-stone-800 shadow-xl dark:border-[#0b1129] dark:bg-[#0b1129]">
+        {/* Squares shrink to fit the screen, so a wide grid still fits on a phone. If it ever can't,
+            the grid scrolls sideways from its left edge (centring with flex would cut that edge off). */}
+        <div className="-mx-4 overflow-x-auto pb-2 sm:mx-0" style={{ ['--cell' as string]: `min(3rem, calc((100vw - 3.5rem) / ${cols}))` }}>
+          <div className="mx-auto w-max rounded-lg border-4 border-stone-800 bg-stone-800 shadow-xl dark:border-[#0b1129] dark:bg-[#0b1129]">
             {Array.from({ length: rows }).map((_, row) => (
               <div key={row} className="flex">
                 {Array.from({ length: cols }).map((_, col) => {
                   const k = `${row}-${col}`;
-                  if (!isCell(row, col)) return <div key={col} className="h-10 w-10 sm:h-12 sm:w-12" />;
+                  if (!isCell(row, col)) return <div key={col} className="shrink-0" style={{ width: 'var(--cell)', height: 'var(--cell)' }} />;
                   const num = clueNumber(row, col);
                   const active = activeCell === k;
                   return (
-                    <div key={col} className="relative h-10 w-10 border border-stone-500 sm:h-12 sm:w-12 dark:border-[#34407a]">
-                      {num && <span className="pointer-events-none absolute left-0.5 top-0 text-[10px] font-bold text-stone-500 dark:text-stone-400">{num}</span>}
+                    <div key={col} className="relative shrink-0 border border-stone-500 dark:border-[#34407a]" style={{ width: 'var(--cell)', height: 'var(--cell)' }}>
+                      {num && <span className="pointer-events-none absolute left-0.5 top-0 text-[9px] font-bold leading-none sm:text-[10px] text-stone-500 dark:text-stone-400">{num}</span>}
                       <input
                         type="text"
                         inputMode="text"
@@ -204,7 +206,8 @@ export function CrosswordClient({ quizId, userId, puzzle, saved, isSubmitted, is
                         ref={el => {
                           if (el && active && document.activeElement !== el) el.focus();
                         }}
-                        className={`h-full w-full text-center text-lg font-bold uppercase outline-none transition-colors sm:text-xl ${
+                        style={{ fontSize: 'calc(var(--cell) * 0.5)' }}
+                        className={`block h-full w-full min-w-0 rounded-none border-0 p-0 text-center font-bold uppercase leading-none outline-none transition-colors ${
                           active
                               ? 'bg-amber-100 text-stone-800 dark:bg-[#3a3260] dark:text-parchment'
                               : 'bg-[#fffaf0] text-stone-800 dark:bg-[#1a2148] dark:text-parchment'
