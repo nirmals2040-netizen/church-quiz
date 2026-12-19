@@ -50,8 +50,18 @@ export interface AdminQuiz {
   marks: boolean;
   /** The practice quiz: never on the map and never counted for marks. */
   practice: boolean;
+  /** Practice quiz only: each member's practice run. */
+  practiceResults: PracticeResult[];
   crossword: PuzzleData | null;
   questions: AdminQuestion[];
+}
+
+export interface PracticeResult {
+  name: string;
+  team: string;
+  mcq: number | null;
+  crossword: 'right' | 'wrong' | null;
+  learning: boolean;
 }
 
 export interface AdminUser {
@@ -346,6 +356,55 @@ function CrosswordEditor({ quiz }: { quiz: AdminQuiz }) {
 
 // ───────────── Quizzes tab ─────────────
 
+/** Who has tried the practice run, and how they did. Only for the admin; it never counts anywhere. */
+function PracticeResults({ rows }: { rows: PracticeResult[] }) {
+  const [show, setShow] = useState(false);
+  const taken = rows.filter(r => r.mcq !== null);
+  return (
+    <div className="mt-3 rounded-xl border border-desert/30 p-3 dark:border-[#2d3768]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="ink text-sm font-semibold">
+          Practice results: {taken.length} of {rows.length} member{rows.length === 1 ? '' : 's'} took it
+          {taken.length > 0 && ` · average MCQ ${Math.round((taken.reduce((a, r) => a + (r.mcq || 0), 0) / taken.length) * 10) / 10}`}
+        </p>
+        {rows.length > 0 && (
+          <button type="button" onClick={() => setShow(v => !v)} className="btn-ghost btn-sm">
+            {show ? 'Hide results' : 'Show results'}
+          </button>
+        )}
+      </div>
+      {show && (
+        <div className="mt-2 max-h-96 overflow-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="ink-soft text-xs uppercase">
+              <tr>
+                <th className="py-1 pr-2">Member</th>
+                <th className="py-1 pr-2">Team</th>
+                <th className="py-1 pr-2">MCQ</th>
+                <th className="py-1 pr-2">Crossword</th>
+                <th className="py-1 pr-2">Learning</th>
+                <th className="py-1">Total</th>
+              </tr>
+            </thead>
+            <tbody className="ink">
+              {rows.map((r, i) => (
+                <tr key={i} className="border-t border-desert/20 dark:border-[#2d3768]">
+                  <td className="py-1 pr-2">{r.name}</td>
+                  <td className="py-1 pr-2">{r.team}</td>
+                  <td className="py-1 pr-2">{r.mcq === null ? '—' : r.mcq}</td>
+                  <td className="py-1 pr-2">{r.crossword === 'right' ? '+10' : r.crossword === 'wrong' ? '0' : '—'}</td>
+                  <td className="py-1 pr-2">{r.learning ? '✓' : '—'}</td>
+                  <td className="py-1 font-semibold">{r.mcq === null ? '—' : r.mcq + (r.crossword === 'right' ? 10 : 0)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function QuizCard({ quiz }: { quiz: AdminQuiz }) {
   const { run, pending, error } = useAction();
   const [open, setOpen] = useState(false);
@@ -398,6 +457,7 @@ function QuizCard({ quiz }: { quiz: AdminQuiz }) {
           </button>
         </div>
       )}
+      {quiz.practice && <PracticeResults rows={quiz.practiceResults} />}
       <ErrorNote error={error} />
 
       <AnimatePresence initial={false}>
