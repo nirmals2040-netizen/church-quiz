@@ -254,18 +254,18 @@ export const QUIZ3_CROSSWORD: WordEntry[] = [
   { answer: 'HAIL', clue: 'The seventh plague, with fire running along the ground (Exodus 9:23)' },
 ];
 
-/** A crossword for the practice quiz (Jonah 1-4, NIV wording). */
+/** A crossword for the practice quiz (Exodus 1-20, NIV wording). */
 export const PRACTICE_CROSSWORD: WordEntry[] = [
-  { answer: 'SACKCLOTH', clue: 'The people of Nineveh put this on to show they were sorry (Jonah 3:5)' },
-  { answer: 'TARSHISH', clue: 'Where Jonah tried to run away to, from the LORD (Jonah 1:3)' },
-  { answer: 'NINEVEH', clue: 'The great city God sent Jonah to (Jonah 1:2)' },
-  { answer: 'AMITTAI', clue: 'Jonah\'s father (Jonah 1:1)' },
-  { answer: 'JOPPA', clue: 'The port where Jonah found a ship (Jonah 1:3)' },
-  { answer: 'PLANT', clue: 'God made a leafy one grow up to give Jonah shade (Jonah 4:6)' },
-  { answer: 'FISH', clue: 'The LORD provided a huge one to swallow Jonah (Jonah 1:17)' },
-  { answer: 'EAST', clue: 'God sent a scorching ___ wind on Jonah (Jonah 4:8)' },
-  { answer: 'STORM', clue: 'The LORD sent a violent one on the sea (Jonah 1:4)' },
-  { answer: 'KING', clue: 'He rose from his throne and called a fast in Nineveh (Jonah 3:6-7)' },
+  { answer: 'MIDWIVES', clue: 'The Hebrew ___ feared God and let the baby boys live (Exodus 1:17)' },
+  { answer: 'SANDALS', clue: '"Take off your ___, for the place where you are standing is holy ground" (Exodus 3:5)' },
+  { answer: 'BASKET', clue: 'Moses\' mother put him in a papyrus ___ among the reeds (Exodus 2:3)' },
+  { answer: 'BRICKS', clue: 'Israel still had to make the same number of these without being given straw (Exodus 5:7-8)' },
+  { answer: 'MIDIAN', clue: 'Moses fled from Pharaoh to live here (Exodus 2:15)' },
+  { answer: 'STRAW', clue: 'Pharaoh stopped supplying this for the brickmaking (Exodus 5:7)' },
+  { answer: 'FROGS', clue: 'The second plague, which came up from the Nile (Exodus 8:6)' },
+  { answer: 'GNATS', clue: 'The dust of the land became these in the third plague (Exodus 8:17)' },
+  { answer: 'YEAST', clue: 'For seven days Israel ate bread made without it (Exodus 12:15)' },
+  { answer: 'STAFF', clue: 'Moses threw it on the ground and it became a snake (Exodus 4:3)' },
 ];
 
 /** A crossword for Quiz 4 (Exodus 13-16). */

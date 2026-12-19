@@ -528,25 +528,25 @@ async function addStarterCrosswords(db: Client) {
   }
 }
 
-/** The practice quiz's content: Jonah 1-4, worded as in the NIV (the quiz links to the NIV). */
+/** The practice quiz's content: Exodus 1-20, worded as in the NIV (the quiz links to the NIV). */
 const PRACTICE = {
   title: 'Practice Quiz',
-  passageRef: 'Jonah 1-4',
-  passageText: 'A practice run with the story of Jonah. It does not count for any marks.',
+  passageRef: 'Exodus 1-20',
+  passageText: 'A practice run through the whole journey, from Egypt to Sinai. It does not count for any marks.',
   // True / False questions are multiple choice with the two options True and False.
   questions: [
-    { kind: 'mcq', text: 'Where did the LORD tell Jonah to go and preach?', options: ['Tarshish', 'Nineveh', 'Joppa', 'Jerusalem'], correct: [[1]] },
-    { kind: 'mcq', text: 'Where did Jonah try to run away to?', options: ['Nineveh', 'Tarshish', 'Babylon', 'Egypt'], correct: [[1]] },
-    { kind: 'mcq', text: 'Which of these happened on the ship? (Pick every right one.)', options: ['The sailors cast lots', 'Jonah went below deck and fell asleep', 'The ship broke apart and sank', 'The sailors threw Jonah into the sea'], correct: [[0, 1, 3]] },
-    { kind: 'mcq', text: 'How long was Jonah inside the fish?', options: ['One day and one night', 'Three days and three nights', 'Seven days', 'Forty days'], correct: [[1]] },
-    { kind: 'mcq', text: 'True or false: Jonah went down to Joppa and found a ship.', options: ['True', 'False'], correct: [[0]] },
-    { kind: 'mcq', text: 'True or false: The people of Nineveh ignored Jonah’s message.', options: ['True', 'False'], correct: [[1]] },
-    { kind: 'mcq', text: 'True or false: Jonah was happy when God spared Nineveh.', options: ['True', 'False'], correct: [[1]] },
-    { kind: 'mcq', text: 'True or false: God provided a worm that chewed the plant so that it withered.', options: ['True', 'False'], correct: [[0]] },
-    { kind: 'blank', text: '"______ more days and Nineveh will be overthrown." (Write the number.)', options: [], correct: ['Forty', '40'] },
-    { kind: 'blank', text: 'The LORD provided a huge ______ to swallow Jonah.', options: [], correct: ['fish'] },
-    { kind: 'blank', text: 'Jonah was the son of ______.', options: [], correct: ['Amittai'] },
-    { kind: 'blank', text: 'When the sun rose, God provided a scorching ______ wind.', options: [], correct: ['east'] },
+    { kind: 'mcq', text: "Why did Pharaoh's daughter name the baby Moses?", options: ['Because she drew him out of the water', 'Because he was a beautiful child', 'Because he cried in the basket', 'Because his family were Levites'], correct: [[0]] },
+    { kind: 'mcq', text: 'Where did Moses run to after he killed the Egyptian?', options: ['Midian', 'Goshen', 'Canaan', 'Sinai'], correct: [[0]] },
+    { kind: 'mcq', text: 'Which of these were plagues on Egypt? (Pick every right one.)', options: ['Frogs', 'Gnats', 'Snakes', 'Darkness'], correct: [[0, 1, 3]] },
+    { kind: 'mcq', text: 'At the first Passover, what did the Israelites put on the sides and tops of their doorframes?', options: ['Oil', 'The blood of the lamb', 'Water from the Nile', 'Ashes'], correct: [[1]] },
+    { kind: 'mcq', text: "True or false: Aaron, Moses' brother, spoke for him.", options: ['True', 'False'], correct: [[0]] },
+    { kind: 'mcq', text: 'True or false: God led Israel by the short road through the Philistine country.', options: ['True', 'False'], correct: [[1]] },
+    { kind: 'mcq', text: 'True or false: Manna fell on the seventh day as well.', options: ['True', 'False'], correct: [[1]] },
+    { kind: 'mcq', text: 'True or false: As long as Moses held up his hands, the Israelites were winning against the Amalekites.', options: ['True', 'False'], correct: [[0]] },
+    { kind: 'blank', text: 'God said to Moses, "I AM WHO I ______."', options: [], correct: ['AM'] },
+    { kind: 'blank', text: 'In the first plague, the water of the Nile was changed into ______.', options: [], correct: ['blood'] },
+    { kind: 'blank', text: "Moses' father-in-law, the priest of Midian, was called ______.", options: [], correct: ['Jethro', 'Reuel'] },
+    { kind: 'blank', text: '"You shall have no other ______ before me."', options: [], correct: ['gods'] },
   ] as { kind: 'mcq' | 'blank'; text: string; options: string[]; correct: unknown }[],
 };
 
@@ -556,7 +556,7 @@ const PRACTICE = {
  * The quiz is made once; its content is put in once per PRACTICE_VERSION. A new version replaces
  * the questions and the crossword and clears the practice answers given to the old ones.
  */
-const PRACTICE_VERSION = '2'; // 2: Jonah 1-4 with multiple choice, true / false and fill in the blank
+const PRACTICE_VERSION = '3'; // 2: Jonah 1-4; 3: Exodus 1-20, with multiple choice, true / false and fill in the blank
 
 async function addPracticeQuiz(db: Client) {
   const version = await db.execute("SELECT value FROM settings WHERE key = 'practice_quiz_version'");
