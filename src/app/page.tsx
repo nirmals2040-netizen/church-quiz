@@ -90,7 +90,7 @@ export default async function HomePage() {
       ? db.execute('SELECT COUNT(*) AS n FROM users WHERE is_approved = 0 OR reset_requested_at IS NOT NULL')
       : Promise.resolve(null),
     getSetting(db, 'team_scores_shown'),
-    db.execute('SELECT id, title FROM quizzes WHERE is_practice = 1 AND is_unlocked = 1 ORDER BY id LIMIT 1'),
+    db.execute('SELECT id, title, marks_unlocked FROM quizzes WHERE is_practice = 1 AND is_unlocked = 1 ORDER BY id LIMIT 1'),
   ]);
 
   const ids = (rows: typeof crosswords.rows) => new Set(rows.map(r => Number(r.quiz_id)));
@@ -123,6 +123,24 @@ export default async function HomePage() {
     };
   });
   const completed = journey.filter(q => q.isSubmitted).length;
+
+  // The practice run's own marks, for the member alone. Never part of any total.
+  const practiceQuiz = practice.rows[0]
+    ? (() => {
+        const id = Number(practice.rows[0].id);
+        const submission = submissions.rows.find(r => Number(r.quiz_id) === id);
+        const crosswordRight = crosswords.rows.some(r => Number(r.quiz_id) === id && Number(r.completed) === 1);
+        return {
+          id,
+          title: String(practice.rows[0].title),
+          submission,
+          score:
+            submission && Number(practice.rows[0].marks_unlocked) === 1
+              ? Number(submission.score) + (crosswordRight ? CROSSWORD_MARKS : 0)
+              : undefined,
+        };
+      })()
+    : null;
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-[#e7c58c] transition-colors duration-1000 dark:bg-[#0d1330]">
@@ -184,14 +202,15 @@ export default async function HomePage() {
         </div>
       </header>
 
-      {practice.rows[0] && (
+      {practiceQuiz && (
         <PracticeBanner
-          quizId={Number(practice.rows[0].id)}
-          title={String(practice.rows[0].title)}
-          quizDone={submissions.rows.some(r => Number(r.quiz_id) === Number(practice.rows[0].id))}
-          learningDone={learningDone.has(Number(practice.rows[0].id))}
-          hasCrossword={hasPuzzle.has(Number(practice.rows[0].id))}
-          crosswordDone={crosswordDone.has(Number(practice.rows[0].id))}
+          quizId={practiceQuiz.id}
+          title={practiceQuiz.title}
+          quizDone={Boolean(practiceQuiz.submission)}
+          learningDone={learningDone.has(practiceQuiz.id)}
+          hasCrossword={hasPuzzle.has(practiceQuiz.id)}
+          crosswordDone={crosswordDone.has(practiceQuiz.id)}
+          score={practiceQuiz.score}
         />
       )}
 
@@ -201,7 +220,7 @@ export default async function HomePage() {
 }
 
 /** The practice run: a quiz to try the app with. It isn't on the map and never counts for anyone's marks. */
-function PracticeBanner(p: { quizId: number; title: string; quizDone: boolean; learningDone: boolean; hasCrossword: boolean; crosswordDone: boolean }) {
+function PracticeBanner(p: { quizId: number; title: string; quizDone: boolean; learningDone: boolean; hasCrossword: boolean; crosswordDone: boolean; score?: number }) {
   const next = !p.quizDone
     ? { href: `/quiz/${p.quizId}`, label: 'Start the practice' }
     : !p.learningDone
@@ -218,13 +237,22 @@ function PracticeBanner(p: { quizId: number; title: string; quizDone: boolean; l
             A practice run to get to know the app. It doesn&apos;t count for any marks or for your team.
           </p>
         </div>
-        {next ? (
-          <Link href={next.href} className="btn-sea whitespace-nowrap px-5 py-2">
-            {next.label}
-          </Link>
-        ) : (
-          <span className="chip-green">Practice done ✓</span>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {p.quizDone && (
+            <span className="text-sm font-semibold text-sky-900 dark:text-sky-100">
+              {p.score !== undefined ? `Practice marks: ${p.score}` : 'Practice marks will be shown later.'}
+            </span>
+          )}
+          {next ? (
+            <Link href={next.href} className="btn-sea whitespace-nowrap px-5 py-2">
+              {next.label}
+            </Link>
+          ) : (
+            <Link href={`/quiz/${p.quizId}`} className="btn-sea whitespace-nowrap px-5 py-2">
+              See your practice results
+            </Link>
+          )}
+        </div>
       </div>
     </div>
   );
