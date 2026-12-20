@@ -45,7 +45,7 @@ export async function getStandings(db: Client): Promise<TeamStanding[]> {
       name: String(row.name),
       color: String(row.color),
       members,
-      score: members ? Math.round((Number(row.total) / members) * 10) / 10 : 0,
+      score: members ? Math.round((Number(row.total) / members) * 100) / 100 : 0,
       submissions: Number(row.submissions),
       rank: 0,
     };
@@ -67,5 +67,5 @@ export function publicStandings(teams: TeamStanding[], scoresShown: boolean): Pu
 }
 
 export function formatScore(score: number) {
-  return Number.isInteger(score) ? String(score) : score.toFixed(1);
+  return String(Math.round(score * 100) / 100);
 }

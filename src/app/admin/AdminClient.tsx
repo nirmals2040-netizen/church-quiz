@@ -365,7 +365,7 @@ function PracticeResults({ rows }: { rows: PracticeResult[] }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="ink text-sm font-semibold">
           Practice results: {taken.length} of {rows.length} member{rows.length === 1 ? '' : 's'} took it
-          {taken.length > 0 && ` · average MCQ ${Math.round((taken.reduce((a, r) => a + (r.mcq || 0), 0) / taken.length) * 10) / 10}`}
+          {taken.length > 0 && ` · average MCQ ${Math.round((taken.reduce((a, r) => a + (r.mcq || 0), 0) / taken.length) * 100) / 100}`}
         </p>
         {rows.length > 0 && (
           <button type="button" onClick={() => setShow(v => !v)} className="btn-ghost btn-sm">
@@ -772,7 +772,7 @@ function TeamsTab({ teams, scoresShown }: { teams: AdminTeam[]; scoresShown: boo
               <p className="ink-soft text-sm">Rank #{t.rank} · {t.members} active member{t.members === 1 ? '' : 's'}</p>
             </div>
             <div className="text-right">
-              <p className="font-display text-2xl font-bold text-gold-dark dark:text-gold">{Number.isInteger(t.score) ? t.score : t.score.toFixed(1)}</p>
+              <p className="font-display text-2xl font-bold text-gold-dark dark:text-gold">{String(Math.round(t.score * 100) / 100)}</p>
               <p className="ink-soft text-xs">average</p>
             </div>
             {t.accounts === 0 && (

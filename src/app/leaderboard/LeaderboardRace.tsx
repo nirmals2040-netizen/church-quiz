@@ -3,7 +3,7 @@
 import { motion } from 'framer-motion';
 import type { PublicStanding } from '@/lib/standings';
 
-const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+const fmt = (n: number) => String(Math.round(n * 100) / 100);
 const MEDALS = ['#f2c14e', '#c9ced6', '#cd8a4a'];
 
 function Standard({ team, mine }: { team: PublicStanding; mine: boolean }) {
@@ -148,7 +148,7 @@ export function LeaderboardRace({ teams, myTeamId, openQuizzes }: { teams: Publi
               {team.score !== null && (
                 <div className="text-right">
                   <p className="font-display text-2xl font-bold text-gold-dark dark:text-gold">{fmt(team.score)}</p>
-                  <p className="ink-soft text-xs">{team.rank === 1 ? 'leading' : `${fmt(Math.round(gap * 10) / 10)} behind`}</p>
+                  <p className="ink-soft text-xs">{team.rank === 1 ? 'leading' : `${fmt(gap)} behind`}</p>
                 </div>
               )}
             </motion.li>
