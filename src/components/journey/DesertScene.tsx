@@ -11,11 +11,11 @@ export const JOURNEY_PATH =
   'M 60 790 C 160 760 200 700 270 690 C 380 675 460 600 560 600 C 660 600 700 720 820 720 C 940 720 980 610 1110 610 C 1230 610 1300 540 1420 520';
 
 export const CHECKPOINTS = [
-  { x: 270, y: 690, place: 'The Burning Bush' },
-  { x: 560, y: 600, place: 'The Nile of Egypt' },
-  { x: 820, y: 720, place: 'Passover Night' },
-  { x: 1110, y: 610, place: 'Through the Red Sea' },
-  { x: 1420, y: 520, place: 'Mount Sinai' },
+  { x: 270, y: 690 },
+  { x: 560, y: 600 },
+  { x: 820, y: 720 },
+  { x: 1110, y: 610 },
+  { x: 1420, y: 520 },
 ];
 
 const FAR_HILLS =

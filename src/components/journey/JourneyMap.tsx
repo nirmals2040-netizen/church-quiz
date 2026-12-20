@@ -32,7 +32,6 @@ const STOP_BEFORE = 100;
 
 const statusOf = (q: JourneyQuiz): Status => (q.isSubmitted ? 'done' : q.isUnlocked ? 'open' : 'sealed');
 
-const shortTitle = (title: string) => (title.includes(':') ? title.split(':').slice(1).join(':').trim() : title);
 
 /** Where the caravan rests: at the start (0) or just short of checkpoint n. */
 function restLength(stage: number, cpLengths: number[]) {
@@ -217,7 +216,7 @@ export function JourneyMap({ quizzes, userId }: { quizzes: JourneyQuiz[]; userId
               className="pointer-events-none absolute inset-x-0 top-4 z-20 mx-auto w-[min(92vw,560px)] rounded-2xl border-2 border-gold/70 bg-stone-900/85 px-6 py-4 text-center shadow-2xl backdrop-blur"
             >
               <p className="font-display text-2xl font-bold text-gold-gradient sm:text-3xl">
-                {CHECKPOINTS[reached - 1]?.place} reached!
+                Checkpoint {reached} reached!
               </p>
               <p className="mt-1 font-serif text-sm italic text-parchment/80">
                 &ldquo;Sing to the LORD, for he has triumphed gloriously.&rdquo; &mdash; Exodus 15:21
@@ -299,7 +298,7 @@ export function JourneyMap({ quizzes, userId }: { quizzes: JourneyQuiz[]; userId
                     transform={`translate(${cp.x} ${cp.y})`}
                     role="button"
                     tabIndex={0}
-                    aria-label={`Checkpoint ${i + 1}: ${shortTitle(quiz.title)}, ${quiz.passageRef}. ${
+                    aria-label={`Checkpoint ${i + 1}, ${quiz.passageRef}. ${
                       status === 'done' ? 'Completed' : status === 'open' ? 'Open' : 'Sealed'
                     }.`}
                     className="checkpoint cursor-pointer outline-none"
@@ -339,8 +338,8 @@ export function JourneyMap({ quizzes, userId }: { quizzes: JourneyQuiz[]; userId
                     </g>
                     <g transform="translate(0 46)">
                       <rect x="-112" y="0" width="224" height="46" rx="10" fill={isNight ? 'rgba(12,16,40,0.82)' : 'rgba(255,248,232,0.9)'} stroke={ring} strokeWidth="2" style={{ transition: 'fill 1.2s' }} />
-                      <text y="19" textAnchor="middle" fontSize="15" fontWeight="700" fontFamily="Palatino, 'Book Antiqua', serif" fill={isNight ? '#f5e6c8' : '#3b2614'}>
-                        {shortTitle(quiz.title).length > 30 ? `${shortTitle(quiz.title).slice(0, 29)}…` : shortTitle(quiz.title)}
+                      <text y="20" textAnchor="middle" fontSize="16" fontWeight="700" letterSpacing="1.5" fontFamily="Palatino, 'Book Antiqua', serif" fill={isNight ? '#f5e6c8' : '#3b2614'}>
+                        CHECKPOINT {i + 1}
                       </text>
                       <text y="37" textAnchor="middle" fontSize="12.5" fontFamily="Georgia, serif" fill={isNight ? '#e0b971' : '#8b5a1c'}>
                         {quiz.passageRef}
@@ -382,9 +381,9 @@ export function JourneyMap({ quizzes, userId }: { quizzes: JourneyQuiz[]; userId
                       ${status === 'sealed' ? 'border-stone-400 bg-stone-100 dark:border-stone-600 dark:bg-stone-900/60' : ''}`}
                   >
                     <p className="text-xs uppercase tracking-widest text-stone-500 dark:text-stone-400">
-                      Checkpoint {i + 1} · {status === 'done' ? 'Completed' : status === 'open' ? 'Open' : 'Sealed'}
+                      {status === 'done' ? 'Completed' : status === 'open' ? 'Open' : 'Sealed'}
                     </p>
-                    <p className="mt-1 font-display font-bold text-stone-800 dark:text-parchment">{shortTitle(quiz.title)}</p>
+                    <p className="mt-1 font-display font-bold text-stone-800 dark:text-parchment">Checkpoint {i + 1}</p>
                     <p className="text-sm text-stone-600 dark:text-stone-300">
                       {quiz.passageRef}
                       {status === 'done' && quiz.score !== undefined ? ` · ${quiz.score} marks` : ''}
@@ -409,7 +408,7 @@ export function JourneyMap({ quizzes, userId }: { quizzes: JourneyQuiz[]; userId
               <motion.div
                 role="dialog"
                 aria-modal="true"
-                aria-label={`Checkpoint ${selected + 1}: ${shortTitle(selectedQuiz.title)}`}
+                aria-label={`Checkpoint ${selected + 1}`}
                 initial={{ y: 40, scale: 0.95 }}
                 animate={{ y: 0, scale: 1 }}
                 exit={{ y: 30, scale: 0.95 }}
@@ -425,12 +424,12 @@ export function JourneyMap({ quizzes, userId }: { quizzes: JourneyQuiz[]; userId
                   ×
                 </button>
                 <p className="text-center text-xs uppercase tracking-[0.3em] text-gold/80">
-                  Checkpoint {selected + 1} · {CHECKPOINTS[selected].place}
+                  The Exodus journey · {selected + 1} of {stops.length}
                 </p>
-                <h2 className="mt-1 text-center font-display text-2xl font-bold text-white">{shortTitle(selectedQuiz.title)}</h2>
+                <h2 className="mt-1 text-center font-display text-2xl font-bold text-white">Checkpoint {selected + 1}</h2>
                 <p className="mb-4 text-center font-serif text-parchment/70">{selectedQuiz.passageRef}</p>
 
-                <CheckpointBody quiz={selectedQuiz} placeName={CHECKPOINTS[selected].place} />
+                <CheckpointBody quiz={selectedQuiz} placeName={`Checkpoint ${selected + 1}`} />
               </motion.div>
             </motion.div>
           )}
