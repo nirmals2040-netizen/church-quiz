@@ -127,7 +127,7 @@ export function LeaderboardRace({ teams, myTeamId, openQuizzes }: { teams: Publi
               initial={{ opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.4 + i * 0.07 }}
-              className={`surface flex items-center gap-4 !p-4 ${mine ? 'ring-2 ring-gold' : ''}`}
+              className={`surface flex min-w-0 items-center gap-3 !p-4 sm:gap-4 ${mine ? 'ring-2 ring-gold' : ''}`}
             >
               <span
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-display text-xl font-bold text-stone-900 shadow"
@@ -137,8 +137,8 @@ export function LeaderboardRace({ teams, myTeamId, openQuizzes }: { teams: Publi
               </span>
               <span className="h-10 w-2 shrink-0 rounded-full" style={{ background: team.color }} />
               <div className="min-w-0 flex-1">
-                <p className="ink truncate font-display text-lg font-bold">
-                  {team.name} {mine && <span className="chip-amber ml-1 align-middle">your team</span>}
+                <p className="ink break-words font-display text-lg font-bold leading-snug">
+                  {team.name} {mine && <span className="chip-amber ml-1 inline-block align-middle">your team</span>}
                 </p>
                 <p className="ink-soft text-xs">
                   {team.members} member{team.members === 1 ? '' : 's'} · {team.submissions} quiz{team.submissions === 1 ? '' : 'zes'} taken
@@ -146,7 +146,7 @@ export function LeaderboardRace({ teams, myTeamId, openQuizzes }: { teams: Publi
                 </p>
               </div>
               {team.score !== null && (
-                <div className="text-right">
+                <div className="shrink-0 whitespace-nowrap text-right">
                   <p className="font-display text-2xl font-bold text-gold-dark dark:text-gold">{fmt(team.score)}</p>
                   <p className="ink-soft text-xs">{team.rank === 1 ? 'leading' : `${fmt(gap)} behind`}</p>
                 </div>
