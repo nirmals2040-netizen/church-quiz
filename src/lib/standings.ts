@@ -51,7 +51,8 @@ export async function getStandings(db: Client): Promise<TeamStanding[]> {
     };
   });
 
-  teams.sort((a, b) => b.score - a.score || b.submissions - a.submissions || a.name.localeCompare(b.name));
+  // Teams with the same score share a rank and are simply listed in alphabetical order.
+  teams.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
   teams.forEach((team, i) => {
     team.rank = i > 0 && team.score === teams[i - 1].score ? teams[i - 1].rank : i + 1;
   });
