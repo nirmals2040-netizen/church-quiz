@@ -262,12 +262,12 @@ async function setupDb() {
   const teamCount = await db.execute(`SELECT COUNT(*) as count FROM teams`);
   if (teamCount.rows[0].count === 0) {
     const defaultTeams = [
-      { name: 'Team Moses', color: '#ff6b35' },
-      { name: 'Team Aaron', color: '#1565c0' },
-      { name: 'Team Miriam', color: '#7b1fa2' },
-      { name: 'Team Joshua', color: '#2e7d32' },
-      { name: 'Team Caleb', color: '#c62828' },
-      { name: 'Team Bezalel', color: '#f57f17' },
+      { name: 'Canaan Conquerors', color: '#ff6b35' },
+      { name: 'Horeb Trekkers', color: '#1565c0' },
+      { name: 'Goshen Dwellers', color: '#7b1fa2' },
+      { name: 'Midian Shepherds', color: '#2e7d32' },
+      { name: 'Elim Refreshers', color: '#c62828' },
+      { name: 'Rephidim Warriors', color: '#f57f17' },
     ];
     
     for (const team of defaultTeams) {
@@ -497,6 +497,7 @@ async function setupDb() {
 
   await addStarterCrosswords(db);
   await addPracticeQuiz(db);
+  await renameTeams(db);
 
   return db;
 }
@@ -526,6 +527,33 @@ async function addStarterCrosswords(db: Client) {
     }
     await db.execute({ sql: "INSERT INTO settings (key, value) VALUES (?, '1') ON CONFLICT(key) DO NOTHING", args: [flag] });
   }
+}
+
+/** The church's team names, in team order (the first team created gets the first name). */
+const TEAM_NAMES = ['Canaan Conquerors', 'Horeb Trekkers', 'Goshen Dwellers', 'Midian Shepherds', 'Elim Refreshers', 'Rephidim Warriors'];
+const TEAM_NAMES_VERSION = '1';
+
+/**
+ * One time only: give the six teams their real names, in the order they were created. Members, scores
+ * and roles stay with their team. A setting records it, so a name the admin changes later is kept.
+ */
+async function renameTeams(db: Client) {
+  const done = await db.execute("SELECT value FROM settings WHERE key = 'team_names_version'");
+  if (done.rows.length && String(done.rows[0].value) === TEAM_NAMES_VERSION) return;
+  const teams = await db.execute({ sql: 'SELECT id FROM teams ORDER BY id LIMIT ?', args: [TEAM_NAMES.length] });
+  const ids = teams.rows.map(r => Number(r.id));
+  await db.batch(
+    [
+      // Temporary names first, so no new name ever clashes with an old one (names are unique).
+      ...ids.map(id => ({ sql: 'UPDATE teams SET name = ? WHERE id = ?', args: [`__renaming_${id}`, id] })),
+      ...ids.map((id, i) => ({ sql: 'UPDATE teams SET name = ? WHERE id = ?', args: [TEAM_NAMES[i], id] })),
+      {
+        sql: "INSERT INTO settings (key, value) VALUES ('team_names_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        args: [TEAM_NAMES_VERSION],
+      },
+    ],
+    'write'
+  );
 }
 
 /** The practice quiz's content: Exodus 1-20, worded as in the NIV (the quiz links to the NIV). */
