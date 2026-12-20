@@ -283,31 +283,31 @@ async function setupDb() {
   if (quizCount.rows[0].count === 0) {
     const quizzes = [
       {
-        title: 'Quiz 1: Slavery & The Call',
+        title: 'Checkpoint 1',
         passage_ref: 'Exodus 1-4',
         passage_text: 'These chapters cover Israel\'s slavery in Egypt, Moses\' birth and calling, and the burning bush encounter.',
         sort_order: 1,
       },
       {
-        title: 'Quiz 2: Plagues & Passover',
+        title: 'Checkpoint 2',
         passage_ref: 'Exodus 5-8',
         passage_text: 'These chapters cover Moses confronting Pharaoh, the first plagues, and God\'s power displayed.',
         sort_order: 2,
       },
       {
-        title: 'Quiz 3: The Final Plagues & Exodus',
+        title: 'Checkpoint 3',
         passage_ref: 'Exodus 9-12',
         passage_text: 'These chapters cover the remaining plagues, the institution of Passover, and Israel\'s departure from Egypt.',
         sort_order: 3,
       },
       {
-        title: 'Quiz 4: Red Sea & Wilderness',
+        title: 'Checkpoint 4',
         passage_ref: 'Exodus 13-16',
         passage_text: 'These chapters cover the crossing of the Red Sea, songs of praise, and God\'s provision in the wilderness.',
         sort_order: 4,
       },
       {
-        title: 'Quiz 5: Sinai & The Law',
+        title: 'Checkpoint 5',
         passage_ref: 'Exodus 17-20',
         passage_text: 'These chapters cover water from the rock, battle with Amalek, and the giving of the Ten Commandments at Mount Sinai.',
         sort_order: 5,
@@ -498,6 +498,7 @@ async function setupDb() {
   await addStarterCrosswords(db);
   await addPracticeQuiz(db);
   await renameTeams(db);
+  await nameCheckpoints(db);
 
   return db;
 }
@@ -551,6 +552,23 @@ async function renameTeams(db: Client) {
         sql: "INSERT INTO settings (key, value) VALUES ('team_names_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         args: [TEAM_NAMES_VERSION],
       },
+    ],
+    'write'
+  );
+}
+
+/**
+ * One time only: the five quizzes are called Checkpoint 1 to 5, in journey order, instead of by name.
+ * The practice quiz keeps its own title. A title the admin changes later is kept.
+ */
+async function nameCheckpoints(db: Client) {
+  const done = await db.execute("SELECT value FROM settings WHERE key = 'checkpoint_titles'");
+  if (done.rows.length) return;
+  const quizzes = await db.execute('SELECT id FROM quizzes WHERE is_practice = 0 ORDER BY sort_order, id');
+  await db.batch(
+    [
+      ...quizzes.rows.map((q, i) => ({ sql: 'UPDATE quizzes SET title = ? WHERE id = ?', args: [`Checkpoint ${i + 1}`, Number(q.id)] })),
+      "INSERT INTO settings (key, value) VALUES ('checkpoint_titles', '1') ON CONFLICT(key) DO NOTHING",
     ],
     'write'
   );
