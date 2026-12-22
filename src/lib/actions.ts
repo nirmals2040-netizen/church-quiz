@@ -194,6 +194,7 @@ export async function logoutUser() {
 export async function startQuiz(quizId: number): Promise<Result> {
   const user = await session();
   if (!user) return { error: 'You must be logged in' };
+  if (user.is_admin) return { error: 'The admin runs the quiz and does not take part in it' };
   const db = getDb();
   const quiz = await db.execute({ sql: 'SELECT is_unlocked FROM quizzes WHERE id = ?', args: [quizId] });
   if (quiz.rows.length === 0 || Number(quiz.rows[0].is_unlocked) !== 1) return { error: 'This quiz is sealed' };
@@ -223,6 +224,7 @@ function cleanAnswers(answers: unknown): Record<string, number[] | string> {
 export async function submitQuiz(quizId: number, givenAnswers: Record<number, number[] | string>): Promise<Result> {
   const user = await session();
   if (!user) return { error: 'You must be logged in' };
+  if (user.is_admin) return { error: 'The admin runs the quiz and does not take part in it' };
   const db = getDb();
   const submittedAt = Date.now();
   const answers = cleanAnswers(givenAnswers);
@@ -269,6 +271,7 @@ async function crosswordFor(quizId: number): Promise<PuzzleData | null> {
 async function storeCrossword(quizId: number, letters: unknown, submit: boolean): Promise<Result> {
   const user = await session();
   if (!user) return { error: 'You must be logged in' };
+  if (user.is_admin) return { error: 'The admin runs the quiz and does not take part in it' };
   if (!(await crosswordUnlocked(user.id, quizId))) return { error: 'Share your learning first' };
   const puzzle = await crosswordFor(quizId);
   if (!puzzle) return { error: 'There is no crossword for this checkpoint' };
@@ -310,6 +313,7 @@ export async function submitCrossword(quizId: number, letters: Record<string, st
 export async function saveLearning(quizId: number, content: string): Promise<Result> {
   const user = await session();
   if (!user) return { error: 'You must be logged in' };
+  if (user.is_admin) return { error: 'The admin runs the quiz and does not take part in it' };
   const text = content.trim();
   if (!text) return { error: 'Your learning cannot be empty' };
   if (text.length > 4000) return { error: 'Please keep your learning under 4000 characters' };

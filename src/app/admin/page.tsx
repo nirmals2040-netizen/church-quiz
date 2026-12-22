@@ -89,7 +89,8 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
     name: String(u.name),
     username: String(u.username),
     teamId: Number(u.team_id),
-    teamName: String(u.team_name),
+    // The admin belongs to no team: they run the quiz and never take it.
+    teamName: Number(u.is_admin) === 1 ? 'No team' : String(u.team_name),
     isAdmin: Number(u.is_admin) === 1,
     role: String(u.team_role) as AdminUser['role'],
     approved: Number(u.is_approved) === 1,

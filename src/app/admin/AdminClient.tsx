@@ -679,6 +679,9 @@ function UsersTab({ users, myId }: { users: AdminUser[]; myId: number }) {
                   </td>
                   <td className="ink-muted px-4 py-2.5">{u.teamName}</td>
                   <td className="px-4 py-2.5">
+                    {u.isAdmin ? (
+                      <span className="ink-soft text-sm">Runs the quiz</span>
+                    ) : (
                     <select
                       value={u.role}
                       disabled={pending}
@@ -689,9 +692,10 @@ function UsersTab({ users, myId }: { users: AdminUser[]; myId: number }) {
                       <option value="vice-captain">Vice-captain</option>
                       <option value="captain">Captain</option>
                     </select>
+                    )}
                   </td>
-                  <td className="ink-muted px-4 py-2.5">{u.quizCount}</td>
-                  <td className="ink px-4 py-2.5 font-bold">{u.totalScore}</td>
+                  <td className="ink-muted px-4 py-2.5">{u.isAdmin ? '—' : u.quizCount}</td>
+                  <td className="ink px-4 py-2.5 font-bold">{u.isAdmin ? '—' : u.totalScore}</td>
                   <td className="px-4 py-2.5">
                     <div className="flex justify-end gap-2">
                       <button type="button" onClick={() => openPassword(u.id)} className="btn-ghost btn-sm" aria-expanded={pwFor === u.id}>

@@ -7,6 +7,7 @@ import { hasSharedLearning, hasSubmittedQuiz } from '@/lib/progress';
 import { cleanLetters, isValidPuzzle, publicPuzzle } from '@/lib/crossword';
 import { CROSSWORD_MARKS } from '@/lib/scoring';
 import { CrosswordClient } from './CrosswordClient';
+import { AdminCrossword } from '@/components/admin/AdminPreview';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +20,16 @@ export default async function CrosswordPage({ params }: { params: { id: string }
   const db = getDb();
   const quiz = (await db.execute({ sql: 'SELECT title, passage_ref, marks_unlocked, sort_order, is_practice FROM quizzes WHERE id = ?', args: [quizId] })).rows[0];
   if (!quiz) redirect('/');
+  if (user.is_admin) {
+    return (
+      <main className="page">
+        <PageHeader title={`Crossword · ${String(quiz.passage_ref)}`} subtitle={`${String(quiz.title)} · answers`} user={user} />
+        <section className="mx-auto max-w-4xl px-4 py-8">
+          <AdminCrossword db={db} quizId={quizId} />
+        </section>
+      </main>
+    );
+  }
   // The last checkpoint of the journey: finishing its crossword ends the journey.
   const lastOrder = Number((await db.execute('SELECT MAX(sort_order) AS n FROM quizzes WHERE is_practice = 0')).rows[0].n);
   const isFinal = Number(quiz.is_practice) !== 1 && Number(quiz.sort_order) === lastOrder;

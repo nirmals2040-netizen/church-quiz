@@ -33,7 +33,7 @@ export function PageHeader({ title, subtitle, backHref = '/', backLabel = 'Journ
         {user && (
           <div className="hidden text-right leading-tight md:block">
             <p className="text-sm text-parchment/70">{user.name}</p>
-            <p className="text-xs font-bold text-gold">{user.team_name}</p>
+            <p className="text-xs font-bold text-gold">{user.is_admin ? 'Admin' : user.team_name}</p>
           </div>
         )}
         <ThemeToggle />

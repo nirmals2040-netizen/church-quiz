@@ -151,6 +151,16 @@ export default async function HomePage() {
               <h1 className="whitespace-nowrap font-display text-2xl font-bold text-gold-gradient sm:text-3xl">Exodus Quest</h1>
               <p className="font-serif text-xs italic text-parchment/60">From Egypt to Sinai &middot; Exodus 1&ndash;20</p>
             </div>
+            {session.is_admin ? (
+              <Link
+                href="/leaderboard"
+                className="rounded-xl border border-gold/30 bg-black/20 px-4 py-1.5 text-center transition-all duration-300 hover:-translate-y-0.5 hover:border-gold/60 hover:bg-black/30"
+                title="The team in first place"
+              >
+                <p className="text-[10px] uppercase tracking-widest text-parchment/60">Leading team</p>
+                <p className="font-display text-lg font-bold leading-tight text-gold">{standings.find(t => t.rank === 1)?.name ?? '–'}</p>
+              </Link>
+            ) : (
             <Link
               href="/leaderboard"
               className="group rounded-xl border border-gold/30 bg-black/20 px-4 py-1.5 text-center transition-all duration-300 hover:-translate-y-0.5 hover:border-gold/60 hover:bg-black/30"
@@ -168,16 +178,19 @@ export default async function HomePage() {
                 </>
               )}
             </Link>
+            )}
           </div>
           <nav className="flex items-center gap-2 overflow-x-auto pb-1 text-sm lg:text-base">
             <div className="mr-1 whitespace-nowrap rounded-full bg-black/20 px-3.5 py-2">
               <span className="text-parchment/70">{session.name}</span>
               <span className="mx-1.5 text-parchment/30">|</span>
-              <span className="font-bold text-gold">{session.team_name}</span>
+              <span className="font-bold text-gold">{session.is_admin ? 'Admin' : session.team_name}</span>
             </div>
-            <span className="whitespace-nowrap rounded-full bg-black/20 px-3.5 py-2 text-parchment/80">
-              {completed}/{journey.length} checkpoints
-            </span>
+            {!session.is_admin && (
+              <span className="whitespace-nowrap rounded-full bg-black/20 px-3.5 py-2 text-parchment/80">
+                {completed}/{journey.length} checkpoints
+              </span>
+            )}
             <Link href="/leaderboard" className="nav-pill border-sky-300/40 bg-sky-500/15 text-sky-100 hover:bg-sky-500/30">
               <TrophyIcon /> Leaderboard
             </Link>
@@ -202,7 +215,7 @@ export default async function HomePage() {
         </div>
       </header>
 
-      {practiceQuiz && (
+      {practiceQuiz && !session.is_admin && (
         <PracticeBanner
           quizId={practiceQuiz.id}
           title={practiceQuiz.title}
