@@ -34,7 +34,18 @@ function Standard({ team, mine }: { team: PublicStanding; mine: boolean }) {
   );
 }
 
-export function LeaderboardRace({ teams, myTeamId, openQuizzes }: { teams: PublicStanding[]; myTeamId: number; openQuizzes: number }) {
+export function LeaderboardRace({
+  teams,
+  myTeamId,
+  openQuizzes,
+  practice = false,
+}: {
+  teams: PublicStanding[];
+  myTeamId: number;
+  openQuizzes: number;
+  /** The practice leaderboard: same race and ranking, from the practice quiz alone. */
+  practice?: boolean;
+}) {
   const scoresShown = teams.every(t => t.score !== null);
   const leader = Math.max(...teams.map(t => t.score ?? 0), 0);
   const lastRank = Math.max(...teams.map(t => t.rank), 1);
@@ -53,7 +64,8 @@ export function LeaderboardRace({ teams, myTeamId, openQuizzes }: { teams: Publi
   return (
     <section className="mx-auto max-w-6xl px-4 py-8">
       <div className="mb-6 text-center">
-        <h2 className="ink font-display text-3xl font-bold sm:text-4xl">The Race to Mount Sinai</h2>
+        {practice && <p className="chip-amber mb-2 text-sm">🧭 Practice · doesn&apos;t count for marks</p>}
+        <h2 className="ink font-display text-3xl font-bold sm:text-4xl">{practice ? 'Practice Race' : 'The Race to Mount Sinai'}</h2>
         <p className="ink-soft mt-1 font-serif italic">
           &ldquo;Each man shall camp by his own standard, with the banners of their fathers&rsquo; houses.&rdquo; &mdash; Numbers 2:2
         </p>
@@ -156,8 +168,10 @@ export function LeaderboardRace({ teams, myTeamId, openQuizzes }: { teams: Publi
         })}
       </ol>
       <p className="ink-soft mt-4 text-center text-xs">
-        Teams are ranked by the average total of all their members, counting every quiz and crossword. Members who haven&apos;t taken part yet count as 0, so
-        every member matters.
+        {practice
+          ? 'A practice run of the leaderboard, from the Practice Quiz and its crossword only. It is worked out the same way as the real one, but never counts for your team. '
+          : 'Teams are ranked by the average total of all their members, counting every quiz and crossword. '}
+        Members who haven&apos;t taken part yet count as 0, so every member matters.
       </p>
     </section>
   );

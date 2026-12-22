@@ -35,7 +35,9 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
   const team = teamsResult.rows.find(t => Number(t.id) === teamId)!;
 
   const [quizzes, members, submissions, standings, scoresShown, puzzles, crosswords] = await Promise.all([
-    db.execute('SELECT id, title, passage_ref, marks_unlocked FROM quizzes WHERE is_practice = 0 ORDER BY sort_order'),
+    // The practice quiz is shown too, while open, but never counts toward completion or the team's score.
+    db.execute(`SELECT id, title, passage_ref, marks_unlocked, is_practice FROM quizzes
+                WHERE is_practice = 0 OR is_unlocked = 1 ${viewer.is_admin ? 'OR 1 = 1' : ''} ORDER BY is_practice DESC, sort_order`),
     db.execute({
       sql: `SELECT id, name, username, team_role FROM users
             WHERE team_id = ? AND is_approved = 1 AND is_admin = 0
@@ -67,8 +69,10 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
   const crosswordOf = new Map(crosswords.rows.map(c => [`${c.user_id}-${c.quiz_id}`, Number(c.completed) === 1]));
   const isComplete = (userId: unknown, quizId: unknown) =>
     scoreOf.has(`${userId}-${quizId}`) && (!hasCrossword.has(Number(quizId)) || crosswordOf.has(`${userId}-${quizId}`));
-  const completedCount = members.rows.reduce((n, m) => n + quizzes.rows.filter(q => isComplete(m.id, q.id)).length, 0);
-  const completion = memberCount && quizzes.rows.length ? Math.round((completedCount / (memberCount * quizzes.rows.length)) * 100) : 0;
+  const isPractice = (quiz: (typeof quizzes.rows)[number]) => Number(quiz.is_practice) === 1;
+  const counted = quizzes.rows.filter(q => !isPractice(q));
+  const completedCount = members.rows.reduce((n, m) => n + counted.filter(q => isComplete(m.id, q.id)).length, 0);
+  const completion = memberCount && counted.length ? Math.round((completedCount / (memberCount * counted.length)) * 100) : 0;
 
   const quizStats = quizzes.rows.map(quiz => {
     const answered = submissions.rows
@@ -139,8 +143,11 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
         <h2 className="ink mt-10 font-display text-2xl font-bold">Each quiz</h2>
         <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {quizStats.map(({ quiz, complete, mcqDone, crosswordDone, stats: s }) => (
-            <div key={Number(quiz.id)} className="surface">
-              <p className="ink font-bold">{String(quiz.title)}</p>
+            <div key={Number(quiz.id)} className={`surface ${isPractice(quiz) ? 'border-sky-400/60' : ''}`}>
+              <p className="ink font-bold">
+                {String(quiz.title)}
+                {isPractice(quiz) && <span className="chip-amber ml-2 align-middle">Practice · doesn’t count</span>}
+              </p>
               <p className="ink-soft text-xs">{String(quiz.passage_ref)}</p>
               <p className="ink-muted mt-3 text-sm">
                 <b className="ink">{complete}</b> of {memberCount} completed
@@ -171,9 +178,9 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
             <thead>
               <tr className="border-b border-desert/30 dark:border-[#2d3768]">
                 <th className="ink-muted sticky left-0 bg-inherit px-4 py-3 text-left">Member</th>
-                {quizzes.rows.map((q, i) => (
+                {quizzes.rows.map(q => (
                   <th key={Number(q.id)} className="ink-muted px-3 py-3 text-center" title={String(q.title)}>
-                    Quiz {i + 1}
+                    {isPractice(q) ? 'Practice' : String(q.title)}
                     <span className="ink-soft block text-[10px] font-normal">{String(q.passage_ref)}</span>
                   </th>
                 ))}
@@ -182,7 +189,7 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
             </thead>
             <tbody>
               {members.rows.map(m => {
-                const finished = quizzes.rows.filter(q => isComplete(m.id, q.id)).length;
+                const finished = counted.filter(q => isComplete(m.id, q.id)).length;
                 return (
                   <tr key={Number(m.id)} className="border-b border-desert/20 transition-colors hover:bg-white/40 dark:border-[#2d3768]/60 dark:hover:bg-white/5">
                     <td className="px-4 py-3">
@@ -196,7 +203,7 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
                       const score = scoreOf.get(`${m.id}-${q.id}`);
                       const crossword = crosswordOf.get(`${m.id}-${q.id}`);
                       return (
-                        <td key={Number(q.id)} className="px-3 py-3 text-center">
+                        <td key={Number(q.id)} className={`px-3 py-3 text-center ${isPractice(q) ? 'bg-sky-500/5' : ''}`}>
                           <div className="flex flex-col items-center gap-1">
                             {score === undefined ? (
                               <span className="chip-stone">MCQ: not yet</span>
@@ -218,7 +225,7 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
                       );
                     })}
                     <td className="ink px-4 py-3 text-right font-bold">
-                      {finished}/{quizzes.rows.length}
+                      {finished}/{counted.length}
                     </td>
                   </tr>
                 );
