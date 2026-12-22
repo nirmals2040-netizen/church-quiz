@@ -1,12 +1,15 @@
 import type { Client } from '@libsql/client';
 import { CROSSWORD_MARKS } from './scoring';
 
-/** Each member's crossword marks: 10 for every submitted crossword with every square right. */
 /** Quizzes that count: the practice quiz never adds to anyone's marks. */
 export const COUNTED_QUIZ = 'quiz_id IN (SELECT id FROM quizzes WHERE is_practice = 0)';
+/** The practice quiz alone, for its own separate leaderboard. */
+export const PRACTICE_QUIZ = 'quiz_id IN (SELECT id FROM quizzes WHERE is_practice = 1)';
 
-export const CROSSWORD_TOTALS = `SELECT user_id, SUM(CASE WHEN submitted = 1 AND completed = 1 THEN ${CROSSWORD_MARKS} ELSE 0 END) AS total
-  FROM crossword_progress WHERE ${COUNTED_QUIZ} GROUP BY user_id`;
+/** Each member's crossword marks: 10 for every submitted crossword with every square right. */
+const crosswordTotals = (quizFilter: string) => `SELECT user_id, SUM(CASE WHEN submitted = 1 AND completed = 1 THEN ${CROSSWORD_MARKS} ELSE 0 END) AS total
+  FROM crossword_progress WHERE ${quizFilter} GROUP BY user_id`;
+export const CROSSWORD_TOTALS = crosswordTotals(COUNTED_QUIZ);
 
 export interface TeamStanding {
   id: number;
@@ -23,7 +26,9 @@ export interface TeamStanding {
  * Team ranking. Admin accounts are left out so the person running the quiz does not pull their
  * team's average down. Ties share a rank.
  */
-export async function getStandings(db: Client): Promise<TeamStanding[]> {
+export async function getStandings(db: Client, scope: 'counted' | 'practice' = 'counted'): Promise<TeamStanding[]> {
+  // The practice leaderboard is worked out exactly like the real one, from the practice quiz alone.
+  const quizFilter = scope === 'practice' ? PRACTICE_QUIZ : COUNTED_QUIZ;
   const result = await db.execute(`
     SELECT t.id, t.name, t.color,
       COUNT(u.id) AS members,
@@ -32,9 +37,9 @@ export async function getStandings(db: Client): Promise<TeamStanding[]> {
     FROM teams t
     LEFT JOIN users u ON u.team_id = t.id AND u.is_approved = 1 AND u.is_admin = 0
     LEFT JOIN (
-      SELECT user_id, SUM(score) AS total, COUNT(*) AS count FROM quiz_submissions WHERE ${COUNTED_QUIZ} GROUP BY user_id
+      SELECT user_id, SUM(score) AS total, COUNT(*) AS count FROM quiz_submissions WHERE ${quizFilter} GROUP BY user_id
     ) s ON s.user_id = u.id
-    LEFT JOIN (${CROSSWORD_TOTALS}) c ON c.user_id = u.id
+    LEFT JOIN (${crosswordTotals(quizFilter)}) c ON c.user_id = u.id
     GROUP BY t.id
   `);
 

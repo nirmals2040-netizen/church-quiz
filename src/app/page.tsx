@@ -243,6 +243,9 @@ function PracticeBanner(p: { quizId: number; title: string; quizDone: boolean; l
               {p.score !== undefined ? `Practice marks: ${p.score}` : 'Practice marks will be shown later.'}
             </span>
           )}
+          <Link href="/leaderboard/practice" className="btn-ghost btn-sm whitespace-nowrap">
+            Practice leaderboard
+          </Link>
           {next ? (
             <Link href={next.href} className="btn-sea whitespace-nowrap px-5 py-2">
               {next.label}
