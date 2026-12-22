@@ -27,7 +27,7 @@ export default async function LeaderboardPage() {
     <main className="page">
       <PageHeader title="Leaderboard" subtitle={scoresShown ? "Every team’s score is the average of all its members" : "Ranks update as members take part"} user={user} />
       {/* Scores are left out of the page entirely while sealed, so they cannot be read from it. */}
-      <LeaderboardRace teams={publicStandings(standings, scoresShown)} myTeamId={user.is_admin ? -1 : user.team_id} openQuizzes={Number(quizzes.rows[0].n)} />
+      <LeaderboardRace teams={publicStandings(standings, scoresShown)} myTeamId={user.team_id} openQuizzes={Number(quizzes.rows[0].n)} />
       {practiceOpen && (
         <div className="mx-auto -mt-2 max-w-6xl px-4 pb-10 text-center">
           <Link href="/leaderboard/practice" className="btn-ghost btn-sm">

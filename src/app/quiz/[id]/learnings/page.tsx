@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { learningUnlocked } from '@/lib/progress';
 import { LearningsClient } from './LearningsClient';
-import { AdminLearnings } from '@/components/admin/AdminPreview';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,17 +17,6 @@ export default async function LearningsPage({ params }: { params: { id: string }
   const db = getDb();
   const quiz = (await db.execute({ sql: 'SELECT title, passage_ref FROM quizzes WHERE id = ?', args: [quizId] })).rows[0];
   if (!quiz) redirect('/');
-
-  if (user.is_admin) {
-    return (
-      <main className="page">
-        <PageHeader title={`Learnings · ${String(quiz.passage_ref)}`} subtitle="Every team’s learnings" user={user} />
-        <section className="mx-auto max-w-5xl px-4 py-8">
-          <AdminLearnings db={db} quizId={quizId} />
-        </section>
-      </main>
-    );
-  }
 
   const unlocked = await learningUnlocked(user.id, quizId);
   const [learnings, team, puzzle, crossword] = await Promise.all([

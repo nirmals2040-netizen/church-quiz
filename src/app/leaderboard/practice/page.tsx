@@ -26,7 +26,7 @@ export default async function PracticeLeaderboardPage() {
   return (
     <main className="page">
       <PageHeader title="Practice Leaderboard" subtitle="Practice only · doesn’t count for marks" backHref="/leaderboard" backLabel="Leaderboard" user={user} />
-      <LeaderboardRace teams={publicStandings(standings, scoresShown)} myTeamId={user.is_admin ? -1 : user.team_id} openQuizzes={1} practice />
+      <LeaderboardRace teams={publicStandings(standings, scoresShown)} myTeamId={user.team_id} openQuizzes={1} practice />
     </main>
   );
 }
