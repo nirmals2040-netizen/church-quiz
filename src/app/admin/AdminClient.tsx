@@ -821,7 +821,7 @@ export function AdminClient({
             key={t}
             type="button"
             onClick={() => choose(t)}
-            className={`relative rounded-full px-5 py-2 text-sm font-bold capitalize transition-colors duration-300 ${tab === t ? 'text-white' : 'ink-muted hover:text-stone-900 dark:hover:text-white'}`}
+            className={`relative rounded-full px-5 py-2 text-sm font-bold capitalize lg:px-6 lg:py-2.5 lg:text-base transition-colors duration-300 ${tab === t ? 'text-white' : 'ink-muted hover:text-stone-900 dark:hover:text-white'}`}
           >
             {tab === t && <motion.span layoutId="admin-tab" className="absolute inset-0 rounded-full bg-gradient-to-r from-burning-orange to-burning-red shadow" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />}
             <span className="relative">
