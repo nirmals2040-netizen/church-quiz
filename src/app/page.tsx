@@ -145,10 +145,10 @@ export default async function HomePage() {
   return (
     <main className="min-h-screen overflow-x-hidden bg-[#e7c58c] transition-colors duration-1000 dark:bg-[#0d1330]">
       <header className="relative z-30 border-b border-black/10 bg-gradient-to-r from-[#3b2614] via-[#4a3019] to-[#3b2614] text-parchment shadow-xl transition-colors duration-1000 dark:border-orange-500/20 dark:from-[#070b1f] dark:via-[#121a3d] dark:to-[#070b1f]">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <h1 className="font-display text-2xl font-bold text-gold-gradient sm:text-3xl">Exodus Quest</h1>
+              <h1 className="whitespace-nowrap font-display text-2xl font-bold text-gold-gradient sm:text-3xl">Exodus Quest</h1>
               <p className="font-serif text-xs italic text-parchment/60">From Egypt to Sinai &middot; Exodus 1&ndash;20</p>
             </div>
             <Link
@@ -169,7 +169,7 @@ export default async function HomePage() {
               )}
             </Link>
           </div>
-          <nav className="flex items-center gap-2 overflow-x-auto pb-1 text-sm lg:pb-0">
+          <nav className="flex items-center gap-2 overflow-x-auto pb-1 text-sm lg:text-base">
             <div className="mr-1 whitespace-nowrap rounded-full bg-black/20 px-3.5 py-2">
               <span className="text-parchment/70">{session.name}</span>
               <span className="mx-1.5 text-parchment/30">|</span>
