@@ -8,7 +8,7 @@ import { revalidatePath } from 'next/cache';
 import { normalizeBlank, overtimePenalty, QUIZ_SECONDS, QuestionKind } from '@/lib/scoring';
 import { loadMarkableQuestions, markAnswers, rescoreQuiz } from '@/lib/rescore';
 import { notifyAdmin, siteUrl } from '@/lib/notify';
-import { buildCrossword, cleanLetters, crosswordAllCorrect, isValidPuzzle, PuzzleData, WordEntry } from '@/lib/crossword';
+import { buildCrossword, cleanLetters, crosswordAllCorrect, isValidPuzzle, PuzzleData, updateCrossword, WordEntry } from '@/lib/crossword';
 import { crosswordUnlocked, hasSubmittedQuiz, learningUnlocked } from '@/lib/progress';
 import { setSetting } from '@/lib/settings';
 
@@ -444,7 +444,8 @@ export async function adminDeleteQuestion(questionId: number): Promise<RescoreRe
 
 export async function adminSaveCrossword(quizId: number, entries: WordEntry[]): Promise<Result & { unplaced?: string[] }> {
   if (!(await admin())) return { error: 'Admin access required' };
-  const { puzzle, unplaced } = buildCrossword(entries);
+  const current = (await getDb().execute({ sql: 'SELECT puzzle_data FROM crossword_puzzles WHERE quiz_id = ?', args: [quizId] })).rows[0];
+  const { puzzle, unplaced } = updateCrossword(current ? JSON.parse(String(current.puzzle_data)) : null, entries);
   if (!puzzle) return { error: 'Add at least one word (2+ letters) with a clue' };
   await getDb().execute({
     sql: `INSERT INTO crossword_puzzles (quiz_id, puzzle_data) VALUES (?, ?)

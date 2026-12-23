@@ -1,6 +1,6 @@
 import { createClient, Client } from '@libsql/client';
 import { rescoreQuiz } from './rescore';
-import { buildCrossword, entriesFromPuzzle, isValidPuzzle, puzzleMatchesClues, PRACTICE_CROSSWORD, QUIZ3_CROSSWORD, QUIZ4_CROSSWORD, QUIZ5_CROSSWORD, SAMPLE_CROSSWORD } from './crossword';
+import { buildCrossword, cleanLetters, crosswordAllCorrect, entriesFromPuzzle, isValidPuzzle, puzzleMatchesClues, PRACTICE_CROSSWORD, QUIZ3_CROSSWORD, QUIZ4_CROSSWORD, QUIZ5_CROSSWORD, SAMPLE_CROSSWORD } from './crossword';
 
 let db: Client | null = null;
 
@@ -509,6 +509,7 @@ async function setupDb() {
   await addPracticeQuiz(db);
   await renameTeams(db);
   await nameCheckpoints(db);
+  await remarkCrosswords(db);
 
   return db;
 }
@@ -582,6 +583,33 @@ async function nameCheckpoints(db: Client) {
     ],
     'write'
   );
+}
+
+/**
+ * One time only: marks every submitted crossword again against its puzzle as it stands, the same rule
+ * as on submit (10 only if every square is right). Puts right any crossword that was marked against
+ * a layout the admin's Save had moved, before Save kept the layout.
+ */
+async function remarkCrosswords(db: Client) {
+  const done = await db.execute("SELECT value FROM settings WHERE key = 'crossword_remark_1'");
+  if (done.rows.length) return;
+  const [puzzles, rows] = await Promise.all([
+    db.execute('SELECT quiz_id, puzzle_data FROM crossword_puzzles'),
+    db.execute('SELECT id, quiz_id, progress_data FROM crossword_progress WHERE submitted = 1'),
+  ]);
+  const puzzleOf = new Map(puzzles.rows.map(p => [Number(p.quiz_id), JSON.parse(String(p.puzzle_data))]));
+  const updates = rows.rows.flatMap(row => {
+    const puzzle = puzzleOf.get(Number(row.quiz_id));
+    if (!isValidPuzzle(puzzle)) return [];
+    let letters = {};
+    try {
+      letters = JSON.parse(String(row.progress_data));
+    } catch {
+      letters = {};
+    }
+    return [{ sql: 'UPDATE crossword_progress SET completed = ? WHERE id = ?', args: [crosswordAllCorrect(puzzle, cleanLetters(puzzle, letters)) ? 1 : 0, Number(row.id)] }];
+  });
+  await db.batch([...updates, "INSERT INTO settings (key, value) VALUES ('crossword_remark_1', '1') ON CONFLICT(key) DO NOTHING"], 'write');
 }
 
 /** The practice quiz's content: Exodus 1-20, worded as in the NIV (the quiz links to the NIV). */
