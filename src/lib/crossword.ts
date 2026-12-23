@@ -37,6 +37,25 @@ export const normalizeAnswer = (answer: string) => answer.toUpperCase().replace(
 
 const key = (r: number, c: number) => `${r},${c}`;
 
+/**
+ * Saving a crossword whose words are unchanged keeps its layout and only updates the clues. Building it
+ * afresh would put the words in new places, so letters members already typed would no longer match.
+ */
+export function updateCrossword(current: PuzzleData | null, entries: WordEntry[]): { puzzle: PuzzleData | null; unplaced: string[] } {
+  if (current && isValidPuzzle(current)) {
+    const words = entries.map(e => ({ answer: normalizeAnswer(e.answer), clue: e.clue.trim() })).filter(e => e.answer.length >= 2 && e.clue);
+    const old = [...current.across, ...current.down].map(c => c.answer);
+    const same = words.length === old.length && [...words.map(w => w.answer)].sort().join('|') === [...old].sort().join('|');
+    if (same) {
+      const clues = new Map<string, string[]>();
+      for (const w of words) clues.set(w.answer, [...(clues.get(w.answer) || []), w.clue]);
+      const next = (c: CrosswordClue) => ({ ...c, clue: clues.get(c.answer)?.shift() ?? c.clue });
+      return { puzzle: { grid: current.grid, across: current.across.map(next), down: current.down.map(next) }, unplaced: [] };
+    }
+  }
+  return buildCrossword(entries);
+}
+
 export function buildCrossword(entries: WordEntry[]): { puzzle: PuzzleData | null; unplaced: string[] } {
   const words = entries
     .map(e => ({ answer: normalizeAnswer(e.answer), clue: e.clue.trim() }))

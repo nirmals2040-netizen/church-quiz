@@ -21,7 +21,7 @@ import {
   adminSetTeamRole,
   adminUpdateQuestion,
 } from '@/lib/actions';
-import { buildCrossword, entriesFromPuzzle, PuzzleData, WordEntry } from '@/lib/crossword';
+import { entriesFromPuzzle, PuzzleData, updateCrossword, WordEntry } from '@/lib/crossword';
 import type { TeamStanding } from '@/lib/standings';
 import { LocalTime } from '@/components/LocalTime';
 
@@ -297,7 +297,7 @@ function CrosswordEditor({ quiz }: { quiz: AdminQuiz }) {
   const { run, pending, error } = useAction();
   const [entries, setEntries] = useState<WordEntry[]>(quiz.crossword ? entriesFromPuzzle(quiz.crossword) : [{ answer: '', clue: '' }, { answer: '', clue: '' }, { answer: '', clue: '' }]);
   const [savedNote, setSavedNote] = useState('');
-  const preview = useMemo(() => buildCrossword(entries), [entries]);
+  const preview = useMemo(() => updateCrossword(quiz.crossword, entries), [quiz.crossword, entries]);
   const update = (i: number, field: keyof WordEntry, value: string) => {
     setSavedNote('');
     setEntries(entries.map((e, j) => (j === i ? { ...e, [field]: value } : e)));
