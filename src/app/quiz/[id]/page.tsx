@@ -42,7 +42,7 @@ export default async function QuizPage({ params }: { params: { id: string } }) {
     db.execute({ sql: 'SELECT deadline_at FROM quiz_attempts WHERE user_id = ? AND quiz_id = ?', args: [user.id, quizId] }),
     db.execute({ sql: 'SELECT 1 FROM crossword_puzzles WHERE quiz_id = ?', args: [quizId] }),
     db.execute({ sql: 'SELECT submitted FROM crossword_progress WHERE user_id = ? AND quiz_id = ?', args: [user.id, quizId] }),
-    db.execute({ sql: 'SELECT 1 FROM learnings WHERE user_id = ? AND quiz_id = ?', args: [user.id, quizId] }),
+    db.execute({ sql: 'SELECT 1 FROM learnings WHERE user_id = ? AND quiz_id = ? UNION ALL SELECT 1 FROM learning_skips WHERE user_id = ? AND quiz_id = ?', args: [user.id, quizId, user.id, quizId] }),
   ]);
   const started = attempt.rows.length > 0;
   const deadlineMs = !submission && started ? Number(attempt.rows[0].deadline_at) : null;

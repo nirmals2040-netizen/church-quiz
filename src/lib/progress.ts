@@ -17,10 +17,11 @@ export async function learningUnlocked(userId: number, quizId: number) {
   return hasSubmittedQuiz(userId, quizId);
 }
 
+/** The learning step is done once the learning is shared, or the member chose to skip it. */
 export async function hasSharedLearning(userId: number, quizId: number) {
   const r = await getDb().execute({
-    sql: 'SELECT 1 FROM learnings WHERE user_id = ? AND quiz_id = ?',
-    args: [userId, quizId],
+    sql: 'SELECT 1 FROM learnings WHERE user_id = ? AND quiz_id = ? UNION ALL SELECT 1 FROM learning_skips WHERE user_id = ? AND quiz_id = ?',
+    args: [userId, quizId, userId, quizId],
   });
   return r.rows.length > 0;
 }

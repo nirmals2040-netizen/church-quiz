@@ -326,6 +326,18 @@ export async function saveLearning(quizId: number, content: string): Promise<Res
   return { success: true };
 }
 
+/** Skips the learning step: nothing is shared, and the crossword opens. A learning can still be shared later. */
+export async function skipLearning(quizId: number): Promise<Result> {
+  const user = await session();
+  if (!user) return { error: 'You must be logged in' };
+  if (!(await learningUnlocked(user.id, quizId))) return { error: 'Submit the quiz first' };
+  await getDb().execute({ sql: 'INSERT INTO learning_skips (user_id, quiz_id) VALUES (?, ?) ON CONFLICT DO NOTHING', args: [user.id, quizId] });
+  revalidatePath(`/quiz/${quizId}/learnings`);
+  revalidatePath(`/quiz/${quizId}/crossword`);
+  revalidatePath('/');
+  return { success: true };
+}
+
 // ───────────── Admin: quizzes ─────────────
 
 const QUIZ_FLAGS = { open: 'is_unlocked', answers: 'answers_unlocked', marks: 'marks_unlocked' } as const;
@@ -521,6 +533,7 @@ export async function adminResetUser(userId: number): Promise<Result> {
       { sql: 'DELETE FROM quiz_attempts WHERE user_id = ?', args: [userId] },
       { sql: 'DELETE FROM crossword_progress WHERE user_id = ?', args: [userId] },
       { sql: 'DELETE FROM learnings WHERE user_id = ?', args: [userId] },
+      { sql: 'DELETE FROM learning_skips WHERE user_id = ?', args: [userId] },
     ],
     'write'
   );
@@ -540,6 +553,7 @@ export async function adminClearPractice(quizId: number): Promise<Result> {
       { sql: 'DELETE FROM quiz_attempts WHERE quiz_id = ?', args: [quizId] },
       { sql: 'DELETE FROM crossword_progress WHERE quiz_id = ?', args: [quizId] },
       { sql: 'DELETE FROM learnings WHERE quiz_id = ?', args: [quizId] },
+      { sql: 'DELETE FROM learning_skips WHERE quiz_id = ?', args: [quizId] },
     ],
     'write'
   );
@@ -556,6 +570,7 @@ export async function adminDeleteUser(userId: number): Promise<Result> {
       { sql: 'DELETE FROM quiz_attempts WHERE user_id = ?', args: [userId] },
       { sql: 'DELETE FROM quiz_submissions WHERE user_id = ?', args: [userId] },
       { sql: 'DELETE FROM learnings WHERE user_id = ?', args: [userId] },
+      { sql: 'DELETE FROM learning_skips WHERE user_id = ?', args: [userId] },
       { sql: 'DELETE FROM crossword_progress WHERE user_id = ?', args: [userId] },
       { sql: 'DELETE FROM users WHERE id = ?', args: [userId] },
     ],
