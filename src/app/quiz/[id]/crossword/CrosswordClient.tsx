@@ -137,6 +137,38 @@ export function CrosswordClient({ quizId, userId, puzzle, saved, isSubmitted, is
     }
   };
 
+  // Which way the typing goes: a square can belong to an across word, a down word, or both.
+  const runs = (row: number, col: number, d: 'across' | 'down') =>
+    d === 'across' ? isCell(row, col - 1) || isCell(row, col + 1) : isCell(row - 1, col) || isCell(row + 1, col);
+  const startsWord = (row: number, col: number, d: 'across' | 'down') =>
+    runs(row, col, d) && !(d === 'across' ? isCell(row, col - 1) : isCell(row - 1, col));
+  const other = (d: 'across' | 'down') => (d === 'across' ? 'down' : 'across');
+
+  /** Tapping a square: tap the same square again to switch direction; otherwise pick the direction its word runs. */
+  const tapCell = (row: number, col: number) => {
+    const k = `${row}-${col}`;
+    if (activeCell === k) {
+      if (runs(row, col, other(activeDirection))) setActiveDirection(other(activeDirection));
+      return;
+    }
+    const cur = activeDirection;
+    if (startsWord(row, col, 'across') && startsWord(row, col, 'down')) setActiveDirection('across');
+    else if (!runs(row, col, cur) || (startsWord(row, col, other(cur)) && !startsWord(row, col, cur))) {
+      if (runs(row, col, other(cur))) setActiveDirection(other(cur));
+    }
+    setActiveCell(k);
+  };
+
+  // The squares of the word being typed, lightly highlighted so the direction is clear.
+  const activeWord = new Set<string>();
+  if (activeCell) {
+    const [ar, ac] = activeCell.split('-').map(Number);
+    const dr = activeDirection === 'down' ? 1 : 0;
+    const dc = activeDirection === 'across' ? 1 : 0;
+    for (let r = ar, c = ac; isCell(r, c); r -= dr, c -= dc) activeWord.add(`${r}-${c}`);
+    for (let r = ar, c = ac; isCell(r, c); r += dr, c += dc) activeWord.add(`${r}-${c}`);
+  }
+
   const clueNumber = (row: number, col: number) =>
     [...puzzle.across, ...puzzle.down].find(c => c.row === row && c.col === col)?.number ?? null;
 
@@ -171,7 +203,7 @@ export function CrosswordClient({ quizId, userId, puzzle, saved, isSubmitted, is
       <div className="surface">
         {!isSubmitted && (
           <p className="ink-soft mb-4 text-center text-sm">
-            Tap a square and type. Letters are always capitals. Use the arrow keys to move; the space bar switches between across and down. You can change any
+            Tap a square or a clue and type: the cursor moves along the word, across or down. Tap the same square again to switch direction. You can change any
             letter, even after saving, until you submit.
           </p>
         )}
@@ -202,6 +234,7 @@ export function CrosswordClient({ quizId, userId, puzzle, saved, isSubmitted, is
                         aria-label={`Row ${row + 1}, column ${col + 1}`}
                         onChange={e => type(row, col, e.target.value)}
                         onKeyDown={e => onKeyDown(e, row, col)}
+                        onPointerDown={() => !isSubmitted && tapCell(row, col)}
                         onFocus={() => setActiveCell(k)}
                         ref={el => {
                           if (el && active && document.activeElement !== el) el.focus();
@@ -209,8 +242,10 @@ export function CrosswordClient({ quizId, userId, puzzle, saved, isSubmitted, is
                         style={{ fontSize: 'calc(var(--cell) * 0.5)' }}
                         className={`block h-full w-full min-w-0 rounded-none border-0 p-0 text-center font-bold uppercase leading-none outline-none transition-colors ${
                           active
-                              ? 'bg-amber-100 text-stone-800 dark:bg-[#3a3260] dark:text-parchment'
-                              : 'bg-[#fffaf0] text-stone-800 dark:bg-[#1a2148] dark:text-parchment'
+                              ? 'bg-amber-200 text-stone-800 dark:bg-[#4a3f7a] dark:text-parchment'
+                              : !isSubmitted && activeWord.has(k)
+                                ? 'bg-amber-50 text-stone-800 dark:bg-[#2c2a5a] dark:text-parchment'
+                                : 'bg-[#fffaf0] text-stone-800 dark:bg-[#1a2148] dark:text-parchment'
                         }`}
                       />
                     </div>
@@ -269,7 +304,16 @@ export function CrosswordClient({ quizId, userId, puzzle, saved, isSubmitted, is
             <h3 className="ink mb-3 font-display text-xl font-bold">{title}</h3>
             <ul className="space-y-2">
               {clues.map(clue => (
-                <li key={`${title}-${clue.number}`} className="flex gap-2">
+                <li
+                  key={`${title}-${clue.number}`}
+                  className={`flex gap-2 rounded-lg px-1 ${isSubmitted ? '' : 'cursor-pointer hover:bg-amber-100/50 dark:hover:bg-white/5'}`}
+                  onClick={() => {
+                    if (isSubmitted) return;
+                    // Tapping a clue starts typing at the beginning of its word, in its direction.
+                    setActiveDirection(title === 'Across' ? 'across' : 'down');
+                    setActiveCell(`${clue.row}-${clue.col}`);
+                  }}
+                >
                   <span className={`min-w-[24px] font-bold ${tone}`}>{clue.number}.</span>
                   <span className="ink-muted">
                     {clue.clue} <span className="ink-soft text-xs">({clue.length})</span>
