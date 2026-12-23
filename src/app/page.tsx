@@ -84,7 +84,7 @@ export default async function HomePage() {
     db.execute({ sql: 'SELECT quiz_id, score FROM quiz_submissions WHERE user_id = ?', args: [session.id] }),
     db.execute({ sql: 'SELECT quiz_id, completed FROM crossword_progress WHERE user_id = ? AND submitted = 1', args: [session.id] }),
     db.execute('SELECT quiz_id FROM crossword_puzzles'),
-    db.execute({ sql: 'SELECT quiz_id FROM learnings WHERE user_id = ?', args: [session.id] }),
+    db.execute({ sql: 'SELECT quiz_id FROM learnings WHERE user_id = ? UNION SELECT quiz_id FROM learning_skips WHERE user_id = ?', args: [session.id, session.id] }),
     getStandings(db),
     session.is_admin
       ? db.execute('SELECT COUNT(*) AS n FROM users WHERE is_approved = 0 OR reset_requested_at IS NOT NULL')

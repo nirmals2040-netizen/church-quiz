@@ -521,7 +521,7 @@ function CheckpointBody({ quiz, placeName }: { quiz: JourneyQuiz; placeName: str
           done={quiz.learningDone}
           locked={false}
           label="Share your learning"
-          hint={quiz.learningDone ? 'Shared with your team' : 'Next step: write what God taught you, for your team'}
+          hint={quiz.learningDone ? 'Done' : 'Next step: write what God taught you, for your team, or skip it'}
           tone="fire"
         />
         {quiz.hasCrossword && (

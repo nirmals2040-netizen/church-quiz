@@ -1,6 +1,6 @@
 'use client';
 
-import { saveLearning } from '@/lib/actions';
+import { saveLearning, skipLearning } from '@/lib/actions';
 import { motion } from 'framer-motion';
 import { LocalTime } from '@/components/LocalTime';
 import Link from 'next/link';
@@ -23,6 +23,8 @@ interface Props {
   teamName: string;
   teamColor: string;
   hasSubmitted: boolean;
+  /** The member chose to skip sharing a learning. They can still share one later. */
+  skipped: boolean;
   learnings: Learning[];
 }
 
@@ -38,7 +40,7 @@ function Seal({ color, letter, size = 44 }: { color: string; letter: string; siz
   );
 }
 
-export function LearningsClient({ quizId, userId, hasCrossword, crosswordDone, teamName, teamColor, hasSubmitted, learnings }: Props) {
+export function LearningsClient({ quizId, userId, hasCrossword, crosswordDone, teamName, teamColor, hasSubmitted, skipped, learnings }: Props) {
   const router = useRouter();
   const [content, setContent] = useState('');
   // The draft is kept on this phone or laptop as it is written and sent only when shared, so a
@@ -85,8 +87,31 @@ export function LearningsClient({ quizId, userId, hasCrossword, crosswordDone, t
     router.refresh();
   };
 
+  const skip = async () => {
+    setSaving(true);
+    setError('');
+    const result = await skipLearning(quizId).catch(() => ({ error: 'Couldn’t reach the server just now. Please try again.' }));
+    setSaving(false);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    router.push(hasCrossword ? `/quiz/${quizId}/crossword` : '/');
+    router.refresh();
+  };
+
   return (
     <div className="space-y-10">
+      {skipped && !hasSubmitted && (
+        <div className="surface flex flex-wrap items-center gap-4">
+          <p className="ink-muted flex-1">You skipped sharing a learning. You can still write one below if you like.</p>
+          {hasCrossword && (
+            <Link href={`/quiz/${quizId}/crossword`} className="btn-sea shrink-0">
+              {crosswordDone ? 'Crossword ✓' : 'Go to the crossword →'}
+            </Link>
+          )}
+        </div>
+      )}
       {!hasSubmitted ? (
         <div className="scroll-sheet">
           <p className="text-center font-display text-2xl font-bold">What did God teach you?</p>
@@ -105,9 +130,21 @@ export function LearningsClient({ quizId, userId, hasCrossword, crosswordDone, t
           />
           <div className="mt-3 flex items-center justify-between gap-3">
             <span className="text-xs opacity-60">{content.length}/4000</span>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+            {!skipped && (
+              <button
+                type="button"
+                onClick={() => confirm('Skip sharing a learning? You can still write one later.') && skip()}
+                disabled={saving}
+                className="btn border border-[#3b2412]/30 bg-transparent px-5 text-[#3b2412] hover:bg-[#3b2412]/10"
+              >
+                Skip
+              </button>
+            )}
             <button type="button" onClick={share} disabled={saving || !content.trim()} className="btn bg-gradient-to-r from-[#8e1b14] to-[#5e0f0b] px-6 text-[#f6dcc8] shadow-md focus-visible:ring-red-900/30">
               {saving ? 'Sealing…' : 'Seal and share with my team'}
             </button>
+            </div>
           </div>
         </div>
       ) : (

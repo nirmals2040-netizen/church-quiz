@@ -229,6 +229,16 @@ async function setupDb() {
     )
   `);
 
+  // A member who chose to skip the learning step: their crossword opens all the same.
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS learning_skips (
+      user_id INTEGER NOT NULL,
+      quiz_id INTEGER NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, quiz_id)
+    )
+  `);
+
   await db.execute(`
     CREATE TABLE IF NOT EXISTS learnings (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -626,6 +636,7 @@ async function addPracticeQuiz(db: Client) {
       { sql: 'UPDATE quizzes SET title = ?, passage_ref = ?, passage_text = ? WHERE id = ?', args: [PRACTICE.title, PRACTICE.passageRef, PRACTICE.passageText, quizId] },
       { sql: 'DELETE FROM quiz_submissions WHERE quiz_id = ?', args: [quizId] },
       { sql: 'DELETE FROM quiz_attempts WHERE quiz_id = ?', args: [quizId] },
+      { sql: 'DELETE FROM learning_skips WHERE quiz_id = ?', args: [quizId] },
       { sql: 'DELETE FROM learnings WHERE quiz_id = ?', args: [quizId] },
       { sql: 'DELETE FROM crossword_progress WHERE quiz_id = ?', args: [quizId] },
       { sql: 'DELETE FROM questions WHERE quiz_id = ?', args: [quizId] },
