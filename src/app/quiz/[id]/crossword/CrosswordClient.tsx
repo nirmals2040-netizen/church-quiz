@@ -17,11 +17,13 @@ interface Props {
   isFinal: boolean;
   /** The crossword's marks (10 or 0), once the admin reveals marks for this checkpoint. */
   marks: number | null;
+  /** The correct letters, sent only once the crossword is submitted and the answer key is shown. */
+  solution: string[][] | null;
 }
 
 const RETRY = 'Couldn’t reach the server just now. Your letters are still here: please try again.';
 
-export function CrosswordClient({ quizId, userId, puzzle, saved, isSubmitted, isFinal, marks }: Props) {
+export function CrosswordClient({ quizId, userId, puzzle, saved, isSubmitted, isFinal, marks, solution }: Props) {
   const router = useRouter();
   // Every letter in the grid as it is now. Changes since the last Save are kept on this device until Save or Submit.
   const [letters, setLetters] = useState<CrosswordLetters>(saved);
@@ -197,6 +199,16 @@ export function CrosswordClient({ quizId, userId, puzzle, saved, isSubmitted, is
 
   const total = puzzle.cells.flat().filter(Boolean).length;
   const filled = Object.keys(letters).length;
+  // After submitting, with the answer key shown: which squares were right, and each word's answer.
+  const isRight = (k: string) => {
+    const [r, c] = k.split('-').map(Number);
+    return Boolean(solution) && letters[k] === solution![r]?.[c];
+  };
+  const rightCount = solution ? puzzle.cells.flatMap((row, r) => row.map((cell, c) => cell && isRight(`${r}-${c}`))).filter(Boolean).length : 0;
+  const answerOf = (clue: { row: number; col: number; length: number; direction: 'across' | 'down' }) =>
+    Array.from({ length: clue.length }, (_, i) => (clue.direction === 'down' ? solution?.[clue.row + i]?.[clue.col] : solution?.[clue.row]?.[clue.col + i]) || '').join('');
+  const wordRight = (clue: { row: number; col: number; length: number; direction: 'across' | 'down' }) =>
+    Array.from({ length: clue.length }, (_, i) => (clue.direction === 'down' ? `${clue.row + i}-${clue.col}` : `${clue.row}-${clue.col + i}`)).every(isRight);
 
   return (
     <div className="space-y-6">
@@ -220,7 +232,26 @@ export function CrosswordClient({ quizId, userId, puzzle, saved, isSubmitted, is
                   const active = activeCell === k;
                   return (
                     <div key={col} className="relative shrink-0 border border-stone-500 dark:border-[#34407a]" style={{ width: 'var(--cell)', height: 'var(--cell)' }}>
-                      {num && <span className="pointer-events-none absolute left-0.5 top-0 text-[9px] font-bold leading-none sm:text-[10px] text-stone-500 dark:text-stone-400">{num}</span>}
+                      {num && <span className="pointer-events-none absolute left-0.5 top-0 z-10 text-[9px] font-bold leading-none sm:text-[10px] text-stone-500 dark:text-stone-400">{num}</span>}
+                      {solution ? (
+                        // The result: right squares in green; wrong or empty ones in red with the correct letter, and theirs crossed out in the corner.
+                        <div
+                          aria-label={`Row ${row + 1}, column ${col + 1}: ${isRight(k) ? 'right' : `should be ${solution[row]?.[col]}`}`}
+                          style={{ fontSize: 'calc(var(--cell) * 0.5)' }}
+                          className={`relative flex h-full w-full items-center justify-center font-bold leading-none ${
+                            isRight(k)
+                              ? 'bg-green-100 text-green-900 dark:bg-green-900/50 dark:text-green-100'
+                              : 'bg-red-100 text-red-700 dark:bg-red-900/60 dark:text-red-100'
+                          }`}
+                        >
+                          {solution[row]?.[col]}
+                          {!isRight(k) && (
+                            <span className="absolute bottom-0 right-0.5 text-[9px] font-bold leading-none text-stone-600 line-through sm:text-[10px] dark:text-stone-300">
+                              {letters[k] || '–'}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
                       <input
                         type="text"
                         inputMode="text"
@@ -248,6 +279,7 @@ export function CrosswordClient({ quizId, userId, puzzle, saved, isSubmitted, is
                                 : 'bg-[#fffaf0] text-stone-800 dark:bg-[#1a2148] dark:text-parchment'
                         }`}
                       />
+                      )}
                     </div>
                   );
                 })}
@@ -284,6 +316,16 @@ export function CrosswordClient({ quizId, userId, puzzle, saved, isSubmitted, is
           ) : (
             <div className="flex flex-col items-center gap-3">
               <span className="chip-green">Crossword submitted</span>
+              {solution ? (
+                <p className="ink-muted max-w-md text-sm">
+                  <b className="ink">{rightCount} of {total}</b> squares right.{' '}
+                  {rightCount === total
+                    ? 'Every square is right. Well done!'
+                    : 'Green squares are right. Red squares show the correct letter, with yours crossed out in the corner.'}
+                </p>
+              ) : (
+                <p className="ink-soft text-sm">The correct crossword will be shown here later.</p>
+              )}
               {marks !== null ? (
                 <p className="font-display text-3xl font-bold text-gold-dark dark:text-gold">
                   {marks} <span className="ink-soft text-base font-normal">marks</span>
@@ -317,6 +359,11 @@ export function CrosswordClient({ quizId, userId, puzzle, saved, isSubmitted, is
                   <span className={`min-w-[24px] font-bold ${tone}`}>{clue.number}.</span>
                   <span className="ink-muted">
                     {clue.clue} <span className="ink-soft text-xs">({clue.length})</span>
+                    {solution && (
+                      <span className={`ml-1 whitespace-nowrap font-bold ${wordRight(clue) ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>
+                        {wordRight(clue) ? '✓' : '✗'} {answerOf(clue)}
+                      </span>
+                    )}
                   </span>
                 </li>
               ))}
