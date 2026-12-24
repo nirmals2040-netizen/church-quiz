@@ -60,7 +60,8 @@ export interface PracticeResult {
   name: string;
   team: string;
   mcq: number | null;
-  crossword: 'right' | 'wrong' | null;
+  /** Crossword marks (1 per fully right word), once submitted. */
+  crossword: number | null;
   learning: boolean;
 }
 
@@ -392,9 +393,9 @@ function PracticeResults({ rows }: { rows: PracticeResult[] }) {
                   <td className="py-1 pr-2">{r.name}</td>
                   <td className="py-1 pr-2">{r.team}</td>
                   <td className="py-1 pr-2">{r.mcq === null ? '—' : r.mcq}</td>
-                  <td className="py-1 pr-2">{r.crossword === 'right' ? '+10' : r.crossword === 'wrong' ? '0' : '—'}</td>
+                  <td className="py-1 pr-2">{r.crossword === null ? '—' : r.crossword}</td>
                   <td className="py-1 pr-2">{r.learning ? '✓' : '—'}</td>
-                  <td className="py-1 font-semibold">{r.mcq === null ? '—' : r.mcq + (r.crossword === 'right' ? 10 : 0)}</td>
+                  <td className="py-1 font-semibold">{r.mcq === null ? '—' : r.mcq + (r.crossword ?? 0)}</td>
                 </tr>
               ))}
             </tbody>

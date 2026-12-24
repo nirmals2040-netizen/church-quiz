@@ -1,6 +1,6 @@
 import { createClient, Client } from '@libsql/client';
 import { rescoreQuiz } from './rescore';
-import { buildCrossword, cleanLetters, crosswordAllCorrect, entriesFromPuzzle, isValidPuzzle, puzzleMatchesClues, PRACTICE_CROSSWORD, QUIZ3_CROSSWORD, QUIZ4_CROSSWORD, QUIZ5_CROSSWORD, SAMPLE_CROSSWORD } from './crossword';
+import { buildCrossword, cleanLetters, crosswordAllCorrect, crosswordWordsRight, entriesFromPuzzle, isValidPuzzle, puzzleMatchesClues, PRACTICE_CROSSWORD, QUIZ3_CROSSWORD, QUIZ4_CROSSWORD, QUIZ5_CROSSWORD, SAMPLE_CROSSWORD } from './crossword';
 
 let db: Client | null = null;
 
@@ -65,6 +65,8 @@ async function migrate(db: Client) {
   `);
   await addColumn(db, 'questions', 'kind', "TEXT NOT NULL DEFAULT 'mcq'");
   await addColumn(db, 'quizzes', 'is_practice', 'INTEGER NOT NULL DEFAULT 0');
+  // A crossword's marks: how many of its words are fully right.
+  await addColumn(db, 'crossword_progress', 'score', 'INTEGER NOT NULL DEFAULT 0');
 
   // When the marking rules change, re-mark every saved quiz once so old submissions follow them.
   const MARKING_VERSION = '3'; // 3: part marks (+1 per option) and +4 for any pick holding a whole answer with nothing wrong
@@ -587,11 +589,12 @@ async function nameCheckpoints(db: Client) {
 
 /**
  * One time only: marks every submitted crossword again against its puzzle as it stands, the same rule
- * as on submit (10 only if every square is right). Puts right any crossword that was marked against
+ * as on submit (1 mark for every fully right word). Puts right any crossword that was marked against
  * a layout the admin's Save had moved, before Save kept the layout.
  */
 async function remarkCrosswords(db: Client) {
-  const done = await db.execute("SELECT value FROM settings WHERE key = 'crossword_remark_1'");
+  // Version 2: crosswords give 1 mark per fully right word (they used to give 10 only if all was right).
+  const done = await db.execute("SELECT value FROM settings WHERE key = 'crossword_remark_2'");
   if (done.rows.length) return;
   const [puzzles, rows] = await Promise.all([
     db.execute('SELECT quiz_id, puzzle_data FROM crossword_puzzles'),
@@ -607,9 +610,10 @@ async function remarkCrosswords(db: Client) {
     } catch {
       letters = {};
     }
-    return [{ sql: 'UPDATE crossword_progress SET completed = ? WHERE id = ?', args: [crosswordAllCorrect(puzzle, cleanLetters(puzzle, letters)) ? 1 : 0, Number(row.id)] }];
+    const clean = cleanLetters(puzzle, letters);
+    return [{ sql: 'UPDATE crossword_progress SET completed = ?, score = ? WHERE id = ?', args: [crosswordAllCorrect(puzzle, clean) ? 1 : 0, crosswordWordsRight(puzzle, clean), Number(row.id)] }];
   });
-  await db.batch([...updates, "INSERT INTO settings (key, value) VALUES ('crossword_remark_1', '1') ON CONFLICT(key) DO NOTHING"], 'write');
+  await db.batch([...updates, "INSERT INTO settings (key, value) VALUES ('crossword_remark_2', '1') ON CONFLICT(key) DO NOTHING"], 'write');
 }
 
 /** The practice quiz's content: Exodus 1-20, worded as in the NIV (the quiz links to the NIV). */

@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { COUNTED_QUIZ, getStandings } from '@/lib/standings';
 import { getSetting } from '@/lib/settings';
 import { isValidPuzzle, PuzzleData } from '@/lib/crossword';
-import { CROSSWORD_MARKS, parseBlankAnswers, parseMcqSets } from '@/lib/scoring';
+import { parseBlankAnswers, parseMcqSets } from '@/lib/scoring';
 import { AdminClient, AdminQuiz, AdminTeam, AdminUser } from './AdminClient';
 
 export const dynamic = 'force-dynamic';
@@ -23,14 +23,14 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
     db.execute(`SELECT u.id, u.name, u.username, u.team_id, u.is_admin, u.team_role, u.is_approved, u.created_at, u.reset_requested_at, t.name AS team_name,
                   (SELECT COUNT(*) FROM quiz_submissions WHERE user_id = u.id AND ${COUNTED_QUIZ}) AS quiz_count,
                   (SELECT COALESCE(SUM(score), 0) FROM quiz_submissions WHERE user_id = u.id AND ${COUNTED_QUIZ})
-                    + (SELECT COALESCE(SUM(CASE WHEN submitted = 1 AND completed = 1 THEN ${CROSSWORD_MARKS} ELSE 0 END), 0) FROM crossword_progress WHERE user_id = u.id AND ${COUNTED_QUIZ}) AS total_score
+                    + (SELECT COALESCE(SUM(CASE WHEN submitted = 1 THEN score ELSE 0 END), 0) FROM crossword_progress WHERE user_id = u.id AND ${COUNTED_QUIZ}) AS total_score
                 FROM users u JOIN teams t ON t.id = u.team_id
                 ORDER BY u.is_approved, t.id, u.name`),
     db.execute('SELECT team_id, COUNT(*) AS n FROM users GROUP BY team_id'),
     getStandings(db),
     // Each member's practice run: MCQ marks, crossword and learning. Shown to the admin only, never totalled.
     db.execute(`SELECT q.id AS quiz_id, u.name, t.name AS team_name, s.score,
-                  c.submitted AS cw_submitted, c.completed AS cw_completed,
+                  c.submitted AS cw_submitted, c.score AS cw_score,
                   (SELECT COUNT(*) FROM learnings l WHERE l.user_id = u.id AND l.quiz_id = q.id) AS learnings
                 FROM quizzes q
                 JOIN users u ON u.is_admin = 0 AND u.is_approved = 1
@@ -63,7 +63,7 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
               name: String(r.name),
               team: String(r.team_name),
               mcq: r.score === null ? null : Number(r.score),
-              crossword: Number(r.cw_submitted) === 1 ? (Number(r.cw_completed) === 1 ? ('right' as const) : ('wrong' as const)) : null,
+              crossword: Number(r.cw_submitted) === 1 ? Number(r.cw_score) : null,
               learning: Number(r.learnings) > 0,
             }))
         : [],

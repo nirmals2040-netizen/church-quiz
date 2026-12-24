@@ -1,13 +1,12 @@
 import type { Client } from '@libsql/client';
-import { CROSSWORD_MARKS } from './scoring';
 
 /** Quizzes that count: the practice quiz never adds to anyone's marks. */
 export const COUNTED_QUIZ = 'quiz_id IN (SELECT id FROM quizzes WHERE is_practice = 0)';
 /** The practice quiz alone, for its own separate leaderboard. */
 export const PRACTICE_QUIZ = 'quiz_id IN (SELECT id FROM quizzes WHERE is_practice = 1)';
 
-/** Each member's crossword marks: 10 for every submitted crossword with every square right. */
-const crosswordTotals = (quizFilter: string) => `SELECT user_id, SUM(CASE WHEN submitted = 1 AND completed = 1 THEN ${CROSSWORD_MARKS} ELSE 0 END) AS total
+/** Each member's crossword marks: 1 for every fully right word in each submitted crossword. */
+const crosswordTotals = (quizFilter: string) => `SELECT user_id, SUM(CASE WHEN submitted = 1 THEN score ELSE 0 END) AS total
   FROM crossword_progress WHERE ${quizFilter} GROUP BY user_id`;
 export const CROSSWORD_TOTALS = crosswordTotals(COUNTED_QUIZ);
 

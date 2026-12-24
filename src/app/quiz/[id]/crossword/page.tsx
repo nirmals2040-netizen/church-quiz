@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { hasSharedLearning, hasSubmittedQuiz } from '@/lib/progress';
 import { cleanLetters, isValidPuzzle, publicPuzzle } from '@/lib/crossword';
-import { CROSSWORD_MARKS } from '@/lib/scoring';
 import { CrosswordClient } from './CrosswordClient';
 
 export const dynamic = 'force-dynamic';
@@ -28,7 +27,7 @@ export default async function CrosswordPage({ params }: { params: { id: string }
     hasSharedLearning(user.id, quizId),
     db.execute({ sql: 'SELECT puzzle_data FROM crossword_puzzles WHERE quiz_id = ?', args: [quizId] }).then(r => r.rows[0]),
     db
-      .execute({ sql: 'SELECT progress_data, completed, submitted FROM crossword_progress WHERE user_id = ? AND quiz_id = ?', args: [user.id, quizId] })
+      .execute({ sql: 'SELECT progress_data, completed, score, submitted FROM crossword_progress WHERE user_id = ? AND quiz_id = ?', args: [user.id, quizId] })
       .then(r => r.rows[0]),
   ]);
   const puzzle = puzzleRow ? JSON.parse(String(puzzleRow.puzzle_data)) : null;
@@ -71,7 +70,7 @@ export default async function CrosswordPage({ params }: { params: { id: string }
             isFinal={isFinal}
             // The correct crossword is sent only after submitting, and only once the answer key is shown.
             solution={submitted && Number(quiz.answers_unlocked) === 1 ? puzzle.grid : null}
-            marks={submitted && Number(quiz.marks_unlocked) === 1 ? (Number(progressRow.completed) === 1 ? CROSSWORD_MARKS : 0) : null}
+            marks={submitted && Number(quiz.marks_unlocked) === 1 ? Number(progressRow.score) : null}
           />
         )}
       </section>

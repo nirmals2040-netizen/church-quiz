@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { formatScore, getStandings } from '@/lib/standings';
 import { getSetting } from '@/lib/settings';
-import { CROSSWORD_MARKS } from '@/lib/scoring';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,7 +52,7 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
     getSetting(db, 'team_scores_shown'),
     db.execute('SELECT quiz_id FROM crossword_puzzles'),
     db.execute({
-      sql: `SELECT cp.user_id, cp.quiz_id, cp.completed FROM crossword_progress cp JOIN users u ON u.id = cp.user_id
+      sql: `SELECT cp.user_id, cp.quiz_id, cp.score FROM crossword_progress cp JOIN users u ON u.id = cp.user_id
             WHERE cp.submitted = 1 AND u.team_id = ? AND u.is_approved = 1 AND u.is_admin = 0`,
       args: [teamId],
     }),
@@ -66,7 +65,8 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
   const standing = standings.find(s => s.id === teamId);
   // A quiz is completed only when its questions are submitted and, if it has one, its crossword too.
   const hasCrossword = new Set(puzzles.rows.map(p => Number(p.quiz_id)));
-  const crosswordOf = new Map(crosswords.rows.map(c => [`${c.user_id}-${c.quiz_id}`, Number(c.completed) === 1]));
+  // Each submitted crossword's marks: 1 per fully right word.
+  const crosswordOf = new Map(crosswords.rows.map(c => [`${c.user_id}-${c.quiz_id}`, Number(c.score)]));
   const isComplete = (userId: unknown, quizId: unknown) =>
     scoreOf.has(`${userId}-${quizId}`) && (!hasCrossword.has(Number(quizId)) || crosswordOf.has(`${userId}-${quizId}`));
   const isPractice = (quiz: (typeof quizzes.rows)[number]) => Number(quiz.is_practice) === 1;
@@ -77,10 +77,10 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
   const quizStats = quizzes.rows.map(quiz => {
     const answered = submissions.rows
       .filter(s => Number(s.quiz_id) === Number(quiz.id))
-      // Each member's mark for the quiz: the MCQ score plus 10 for a crossword with every square right.
+      // Each member's mark for the quiz: the MCQ score plus their crossword marks.
       .map(s => ({
         name: nameOf.get(Number(s.user_id)) || '?',
-        score: Number(s.score) + (crosswordOf.get(`${s.user_id}-${s.quiz_id}`) ? CROSSWORD_MARKS : 0),
+        score: Number(s.score) + (crosswordOf.get(`${s.user_id}-${s.quiz_id}`) ?? 0),
       }));
     return {
       quiz,
@@ -216,7 +216,7 @@ export default async function TeamProgressPage({ searchParams }: { searchParams:
                               (crossword === undefined ? (
                                 <span className="chip-stone">Crossword: not yet</span>
                               ) : revealed(q) ? (
-                                <span className={crossword ? 'chip-green' : 'chip-amber'}>Crossword ✓ {crossword ? '+10' : '0'}</span>
+                                <span className={crossword ? 'chip-green' : 'chip-amber'}>Crossword ✓ {crossword}</span>
                               ) : (
                                 <span className="chip-green">Crossword ✓</span>
                               ))}

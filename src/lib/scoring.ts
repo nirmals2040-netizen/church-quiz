@@ -14,13 +14,12 @@
  * spelling must be exact.
  *
  * Each quiz allows 5 minutes; after that, 1 mark is taken off for every started minute over.
- * A crossword is worth 10 marks if every square is right, otherwise 0.
+ * A crossword gives 1 mark for every word whose squares are all right.
  */
 
 export const QUIZ_SECONDS = 5 * 60;
 export const FULL_MARKS = 4;
 export const WRONG_MARKS = -1;
-export const CROSSWORD_MARKS = 10;
 
 export type QuestionKind = 'mcq' | 'blank';
 
