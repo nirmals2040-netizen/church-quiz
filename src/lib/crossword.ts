@@ -238,6 +238,13 @@ export function crosswordAllCorrect(puzzle: PuzzleData, letters: CrosswordLetter
   return puzzle.grid.every((row, r) => row.every((letter, c) => !letter || letters[`${r}-${c}`] === letter));
 }
 
+/** The crossword's marks: 1 for every word whose squares are all right. */
+export function crosswordWordsRight(puzzle: PuzzleData, letters: CrosswordLetters): number {
+  return [...puzzle.across, ...puzzle.down].filter(clue =>
+    Array.from(clue.answer).every((ch, i) => letters[clue.direction === 'down' ? `${clue.row + i}-${clue.col}` : `${clue.row}-${clue.col + i}`] === ch)
+  ).length;
+}
+
 /** True when every clue's squares spell its answer. Puzzles made by buildCrossword always do. */
 export function puzzleMatchesClues(puzzle: PuzzleData): boolean {
   return [...puzzle.across, ...puzzle.down].every(clue =>

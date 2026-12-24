@@ -8,7 +8,7 @@ import { revalidatePath } from 'next/cache';
 import { normalizeBlank, overtimePenalty, QUIZ_SECONDS, QuestionKind } from '@/lib/scoring';
 import { loadMarkableQuestions, markAnswers, rescoreQuiz } from '@/lib/rescore';
 import { notifyAdmin, siteUrl } from '@/lib/notify';
-import { buildCrossword, cleanLetters, crosswordAllCorrect, isValidPuzzle, PuzzleData, updateCrossword, WordEntry } from '@/lib/crossword';
+import { buildCrossword, cleanLetters, crosswordAllCorrect, crosswordWordsRight, isValidPuzzle, PuzzleData, updateCrossword, WordEntry } from '@/lib/crossword';
 import { crosswordUnlocked, hasSubmittedQuiz, learningUnlocked } from '@/lib/progress';
 import { setSetting } from '@/lib/settings';
 
@@ -281,13 +281,15 @@ async function storeCrossword(quizId: number, letters: unknown, submit: boolean)
 
   const merged = cleanLetters(puzzle, letters);
   const completed = submit && crosswordAllCorrect(puzzle, merged);
+  // Marks: 1 for every word that is fully right, given on submit.
+  const score = submit ? crosswordWordsRight(puzzle, merged) : 0;
 
   await db.execute({
-    sql: `INSERT INTO crossword_progress (user_id, quiz_id, completed, submitted, progress_data) VALUES (?, ?, ?, ?, ?)
+    sql: `INSERT INTO crossword_progress (user_id, quiz_id, completed, score, submitted, progress_data) VALUES (?, ?, ?, ?, ?, ?)
           ON CONFLICT(user_id, quiz_id) DO UPDATE SET
-            progress_data = excluded.progress_data, completed = excluded.completed, submitted = excluded.submitted,
+            progress_data = excluded.progress_data, completed = excluded.completed, score = excluded.score, submitted = excluded.submitted,
             updated_at = CURRENT_TIMESTAMP`,
-    args: [user.id, quizId, completed ? 1 : 0, submit ? 1 : 0, JSON.stringify(merged)],
+    args: [user.id, quizId, completed ? 1 : 0, score, submit ? 1 : 0, JSON.stringify(merged)],
   });
   revalidatePath(`/quiz/${quizId}/crossword`);
   if (submit) {
@@ -302,7 +304,7 @@ export async function saveCrossword(quizId: number, letters: Record<string, stri
   return storeCrossword(quizId, letters, false);
 }
 
-/** Submit: marks the crossword (10 if every square is right, otherwise 0) and closes it. */
+/** Submit: marks the crossword (1 mark for every fully right word) and closes it. */
 export async function submitCrossword(quizId: number, letters: Record<string, string>): Promise<Result> {
   return storeCrossword(quizId, letters, true);
 }
@@ -464,7 +466,8 @@ export async function adminSaveCrossword(quizId: number, entries: WordEntry[]): 
         } catch {
           letters = {};
         }
-        return { sql: 'UPDATE crossword_progress SET completed = ? WHERE id = ?', args: [crosswordAllCorrect(puzzle, cleanLetters(puzzle, letters)) ? 1 : 0, Number(row.id)] };
+        const clean = cleanLetters(puzzle, letters);
+        return { sql: 'UPDATE crossword_progress SET completed = ?, score = ? WHERE id = ?', args: [crosswordAllCorrect(puzzle, clean) ? 1 : 0, crosswordWordsRight(puzzle, clean), Number(row.id)] };
       }),
       'write'
     );

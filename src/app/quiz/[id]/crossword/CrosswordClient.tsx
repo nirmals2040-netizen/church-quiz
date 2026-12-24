@@ -15,7 +15,7 @@ interface Props {
   isSubmitted: boolean;
   /** The last checkpoint of the journey: once its crossword is submitted, the journey is over. */
   isFinal: boolean;
-  /** The crossword's marks (10 or 0), once the admin reveals marks for this checkpoint. */
+  /** The crossword's marks (1 per fully right word), once marks are shown for this checkpoint. */
   marks: number | null;
   /** The correct letters, sent only once the crossword is submitted and the answer key is shown. */
   solution: string[][] | null;
@@ -304,8 +304,8 @@ export function CrosswordClient({ quizId, userId, puzzle, saved, isSubmitted, is
               </div>
               <p className="ink-soft mt-3 text-xs">
                 {confirming === 'submit'
-                    ? `You filled ${filled} of ${total} squares. Submitting is final. 10 marks only if every square is right, otherwise 0.`
-                    : `${filled}/${total} squares filled${unsaved ? ` · ${unsaved} change${unsaved === 1 ? '' : 's'} not saved yet` : ''} · no time limit · 10 marks if every square is right, otherwise 0`}
+                    ? `You filled ${filled} of ${total} squares. Submitting is final. You get 1 mark for every word that is fully right.`
+                    : `${filled}/${total} squares filled${unsaved ? ` · ${unsaved} change${unsaved === 1 ? '' : 's'} not saved yet` : ''} · no time limit · 1 mark for every word fully right`}
               </p>
               {confirming && (
                 <button type="button" onClick={() => setConfirming(null)} className="btn-ghost btn-sm mt-2">
