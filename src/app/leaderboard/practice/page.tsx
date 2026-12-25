@@ -8,7 +8,9 @@ import { LeaderboardRace } from '../LeaderboardRace';
 export const dynamic = 'force-dynamic';
 
 /** The practice leaderboard: the Practice Quiz alone, ranked like the real one. It never counts. */
-export default async function PracticeLeaderboardPage() {
+export default async function PracticeLeaderboardPage({ searchParams }: { searchParams: { from?: string } }) {
+  // The back arrow returns to where the page was opened from: the Leaderboard, or else the journey map.
+  const fromLeaderboard = searchParams.from === 'leaderboard';
   await initDb();
   const user = await getSession();
   if (!user) redirect('/login');
@@ -25,7 +27,7 @@ export default async function PracticeLeaderboardPage() {
 
   return (
     <main className="page">
-      <PageHeader title="Practice Leaderboard" subtitle="Practice only · doesn’t count for marks" backHref="/leaderboard" backLabel="Leaderboard" user={user} />
+      <PageHeader title="Practice Leaderboard" subtitle="Practice only · doesn’t count for marks" backHref={fromLeaderboard ? '/leaderboard' : '/'} backLabel={fromLeaderboard ? 'Leaderboard' : 'Journey map'} user={user} />
       <LeaderboardRace teams={publicStandings(standings, scoresShown)} myTeamId={user.team_id} openQuizzes={1} practice />
     </main>
   );
