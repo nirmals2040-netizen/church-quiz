@@ -277,7 +277,10 @@ export function QuizPageClient({ quizId, questions, submitted, savedAnswers, res
                 </span>
                 <div className="flex-1">
                   <h3 className="ink pt-1 text-lg font-bold">{q.text}</h3>
-                  {!submitted && <p className="ink-soft text-xs">{q.kind === 'mcq' ? 'Select all that apply' : 'Type your answer'}</p>}
+                  {/* True / false questions (just the options True and False) have one answer, so they get no hint. */}
+                  {!submitted && !(q.options.length === 2 && q.options[0] === 'True' && q.options[1] === 'False') && (
+                    <p className="ink-soft text-xs">{q.kind === 'mcq' ? 'Select all that apply' : 'Type your answer'}</p>
+                  )}
                 </div>
                 {marks !== null && (
                   <span className={marks > 0 ? 'chip-green' : marks < 0 ? 'chip-red' : 'chip-stone'}>
