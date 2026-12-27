@@ -3,7 +3,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Exodus Quiz - Church Bible Study',
-  description: 'A quiz app for studying Exodus chapters 1-20',
+  description: 'A quiz app for studying Exodus',
 };
 
 // Applied before first paint so the page never flashes the wrong theme.
