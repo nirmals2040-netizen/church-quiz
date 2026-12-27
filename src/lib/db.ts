@@ -616,25 +616,25 @@ async function remarkCrosswords(db: Client) {
   await db.batch([...updates, "INSERT INTO settings (key, value) VALUES ('crossword_remark_2', '1') ON CONFLICT(key) DO NOTHING"], 'write');
 }
 
-/** The practice quiz's content: Exodus 1-20, worded as in the NIV (the quiz links to the NIV). */
+/** The practice quiz's content: Exodus 1-4, worded as in the NIV (the quiz links to the NIV). */
 const PRACTICE = {
   title: 'Practice Quiz',
-  passageRef: 'Exodus 1-20',
-  passageText: 'A practice run through the whole journey, from Egypt to Sinai. It does not count for any marks.',
+  passageRef: 'Exodus 1-4',
+  passageText: 'A practice run on Exodus 1-4, from Israel in Egypt to the call of Moses. It does not count for any marks.',
   // True / False questions are multiple choice with the two options True and False.
   questions: [
     { kind: 'mcq', text: "Why did Pharaoh's daughter name the baby Moses?", options: ['Because she drew him out of the water', 'Because he was a beautiful child', 'Because he cried in the basket', 'Because his family were Levites'], correct: [[0]] },
     { kind: 'mcq', text: 'Where did Moses run to after he killed the Egyptian?', options: ['Midian', 'Goshen', 'Canaan', 'Sinai'], correct: [[0]] },
-    { kind: 'mcq', text: 'Which of these were plagues on Egypt? (Pick every right one.)', options: ['Frogs', 'Gnats', 'Snakes', 'Darkness'], correct: [[0, 1, 3]] },
-    { kind: 'mcq', text: 'At the first Passover, what did the Israelites put on the sides and tops of their doorframes?', options: ['Oil', 'The blood of the lamb', 'Water from the Nile', 'Ashes'], correct: [[1]] },
-    { kind: 'mcq', text: "True or false: Aaron, Moses' brother, spoke for him.", options: ['True', 'False'], correct: [[0]] },
-    { kind: 'mcq', text: 'True or false: God led Israel by the short road through the Philistine country.', options: ['True', 'False'], correct: [[1]] },
-    { kind: 'mcq', text: 'True or false: Manna fell on the seventh day as well.', options: ['True', 'False'], correct: [[1]] },
-    { kind: 'mcq', text: 'True or false: As long as Moses held up his hands, the Israelites were winning against the Amalekites.', options: ['True', 'False'], correct: [[0]] },
+    { kind: 'mcq', text: 'Which signs did God give Moses to show the Israelites that the LORD had appeared to him? (Pick every right one.)', options: ['His staff became a snake', 'His hand became leprous, as white as snow', 'Water from the Nile became blood on the ground', 'Frogs came up out of the river'], correct: [[0, 1, 2]] },
+    { kind: 'mcq', text: 'What were the names of the two Hebrew midwives?', options: ['Shiphrah and Puah', 'Miriam and Zipporah', 'Rachel and Leah', 'Jochebed and Miriam'], correct: [[0]] },
+    { kind: 'mcq', text: "True or false: Aaron, Moses' brother, would speak to the people for him.", options: ['True', 'False'], correct: [[0]] },
+    { kind: 'mcq', text: 'True or false: Pharaoh told the Hebrew midwives to let the baby girls live.', options: ['True', 'False'], correct: [[0]] },
+    { kind: 'mcq', text: 'True or false: Moses married Miriam, the daughter of the priest of Midian.', options: ['True', 'False'], correct: [[1]] },
+    { kind: 'mcq', text: 'True or false: Moses agreed straight away the first time God asked him to go to Pharaoh.', options: ['True', 'False'], correct: [[1]] },
     { kind: 'blank', text: 'God said to Moses, "I AM WHO I ______."', options: [], correct: ['AM'] },
-    { kind: 'blank', text: 'In the first plague, the water of the Nile was changed into ______.', options: [], correct: ['blood'] },
     { kind: 'blank', text: "Moses' father-in-law, the priest of Midian, was called ______.", options: [], correct: ['Jethro', 'Reuel'] },
-    { kind: 'blank', text: '"You shall have no other ______ before me."', options: [], correct: ['gods'] },
+    { kind: 'blank', text: 'The Egyptians made the lives of the Israelites bitter with hard work in brick and ______.', options: [], correct: ['mortar'] },
+    { kind: 'blank', text: 'Zipporah gave birth to a son, and Moses named him ______.', options: [], correct: ['Gershom'] },
   ] as { kind: 'mcq' | 'blank'; text: string; options: string[]; correct: unknown }[],
 };
 
@@ -644,7 +644,7 @@ const PRACTICE = {
  * The quiz is made once; its content is put in once per PRACTICE_VERSION. A new version replaces
  * the questions and the crossword and clears the practice answers given to the old ones.
  */
-const PRACTICE_VERSION = '3'; // 2: Jonah 1-4; 3: Exodus 1-20, with multiple choice, true / false and fill in the blank
+const PRACTICE_VERSION = '4'; // 2: Jonah 1-4; 3: Exodus 1-20, with multiple choice, true / false and fill in the blank; 4: Exodus 1-4 only
 
 async function addPracticeQuiz(db: Client) {
   const version = await db.execute("SELECT value FROM settings WHERE key = 'practice_quiz_version'");
