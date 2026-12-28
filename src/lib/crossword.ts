@@ -280,18 +280,18 @@ export const QUIZ3_CROSSWORD: WordEntry[] = [
   { answer: 'HAIL', clue: 'The seventh plague, with fire running along the ground (Exodus 9:23)' },
 ];
 
-/** A crossword for the practice quiz (Exodus 1-4, NIV wording). */
+/** A crossword for the practice quiz (Exodus 1-4, NIV wording). Clues give no verse references. */
 export const PRACTICE_CROSSWORD: WordEntry[] = [
-  { answer: 'MIDWIVES', clue: 'The Hebrew ___ feared God and let the baby boys live (Exodus 1:17)' },
-  { answer: 'SANDALS', clue: '"Take off your ___, for the place where you are standing is holy ground" (Exodus 3:5)' },
-  { answer: 'BASKET', clue: 'Moses\' mother put him in a papyrus ___ among the reeds (Exodus 2:3)' },
-  { answer: 'MIDIAN', clue: 'Moses fled from Pharaoh to live here (Exodus 2:15)' },
-  { answer: 'STAFF', clue: '"Take this ___ in your hand so you can perform the signs with it" (Exodus 4:17)' },
-  { answer: 'PITHOM', clue: 'One of the two store cities the Israelites built for Pharaoh, with Rameses (Exodus 1:11)' },
-  { answer: 'ZIPPORAH', clue: 'The daughter of the priest of Midian whom Moses married (Exodus 2:21)' },
-  { answer: 'HOREB', clue: 'The mountain of God, where Moses saw the burning bush (Exodus 3:1)' },
-  { answer: 'SNAKE', clue: 'Moses ran from it after he threw his staff on the ground (Exodus 4:3)' },
-  { answer: 'AARON', clue: 'Moses\' brother, the Levite, who would speak to the people for him (Exodus 4:14-16)' },
+  { answer: 'MIDWIVES', clue: 'The Hebrew ___ feared God and let the baby boys live' },
+  { answer: 'SANDALS', clue: '"Take off your ___, for the place where you are standing is holy ground"' },
+  { answer: 'BASKET', clue: 'Moses\' mother put him in a papyrus ___ among the reeds' },
+  { answer: 'MIDIAN', clue: 'Moses fled from Pharaoh to live here' },
+  { answer: 'STAFF', clue: '"Take this ___ in your hand so you can perform the signs with it"' },
+  { answer: 'PITHOM', clue: 'One of the two store cities the Israelites built for Pharaoh, with Rameses' },
+  { answer: 'ZIPPORAH', clue: 'The daughter of the priest of Midian whom Moses married' },
+  { answer: 'HOREB', clue: 'The mountain of God, where Moses saw the burning bush' },
+  { answer: 'SNAKE', clue: 'Moses ran from it after he threw his staff on the ground' },
+  { answer: 'AARON', clue: 'Moses\' brother, the Levite, who would speak to the people for him' },
 ];
 
 /** A crossword for Quiz 4 (Exodus 13-16). */
