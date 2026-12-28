@@ -512,7 +512,8 @@ async function setupDb() {
   await renameTeams(db);
   await nameCheckpoints(db);
   await remarkCrosswords(db);
-  await dropPracticeClueVerses(db);
+  await dropClueVerses(db, 'practice_clue_verses_dropped', 'WHERE q.is_practice = 1');
+  await dropClueVerses(db, 'clue_verses_dropped_all', '');
 
   return db;
 }
@@ -618,13 +619,14 @@ async function remarkCrosswords(db: Client) {
 }
 
 /**
- * Takes the verse references off the end of the practice crossword's clues, once. Only the clue
- * text changes, so the layout and everyone's letters stay as they are.
+ * Takes the verse references off the end of crossword clues, once per flag: first the practice
+ * crossword, then every crossword. Only the clue text changes, so the layout and everyone's letters
+ * stay as they are.
  */
-async function dropPracticeClueVerses(db: Client) {
-  const done = await db.execute("SELECT value FROM settings WHERE key = 'practice_clue_verses_dropped'");
+async function dropClueVerses(db: Client, flag: string, where: string) {
+  const done = await db.execute({ sql: 'SELECT value FROM settings WHERE key = ?', args: [flag] });
   if (done.rows.length) return;
-  const rows = await db.execute('SELECT cp.quiz_id, cp.puzzle_data FROM crossword_puzzles cp JOIN quizzes q ON q.id = cp.quiz_id WHERE q.is_practice = 1');
+  const rows = await db.execute(`SELECT cp.quiz_id, cp.puzzle_data FROM crossword_puzzles cp JOIN quizzes q ON q.id = cp.quiz_id ${where}`);
   const updates = rows.rows.flatMap(row => {
     let puzzle: PuzzleData;
     try {
@@ -637,7 +639,7 @@ async function dropPracticeClueVerses(db: Client) {
     const next = { ...puzzle, across: puzzle.across.map(strip), down: puzzle.down.map(strip) };
     return [{ sql: 'UPDATE crossword_puzzles SET puzzle_data = ? WHERE quiz_id = ?', args: [JSON.stringify(next), Number(row.quiz_id)] }];
   });
-  await db.batch([...updates, "INSERT INTO settings (key, value) VALUES ('practice_clue_verses_dropped', '1') ON CONFLICT(key) DO NOTHING"], 'write');
+  await db.batch([...updates, { sql: "INSERT INTO settings (key, value) VALUES (?, '1') ON CONFLICT(key) DO NOTHING", args: [flag] }], 'write');
 }
 
 /** The practice quiz's content: Exodus 1-4, worded as in the NIV (the quiz links to the NIV). */
