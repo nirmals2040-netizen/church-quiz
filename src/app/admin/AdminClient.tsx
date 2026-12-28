@@ -299,20 +299,35 @@ function CrosswordEditor({ quiz }: { quiz: AdminQuiz }) {
   const [entries, setEntries] = useState<WordEntry[]>(quiz.crossword ? entriesFromPuzzle(quiz.crossword) : [{ answer: '', clue: '' }, { answer: '', clue: '' }, { answer: '', clue: '' }]);
   const [savedNote, setSavedNote] = useState('');
   const preview = useMemo(() => updateCrossword(quiz.crossword, entries), [quiz.crossword, entries]);
-  const update = (i: number, field: keyof WordEntry, value: string) => {
+  const update = (i: number, field: 'answer' | 'clue', value: string) => {
     setSavedNote('');
     setEntries(entries.map((e, j) => (j === i ? { ...e, [field]: value } : e)));
+  };
+  const setDirection = (i: number, value: string) => {
+    setSavedNote('');
+    setEntries(entries.map((e, j) => (j === i ? { ...e, direction: value === 'across' || value === 'down' ? value : undefined } : e)));
   };
 
   return (
     <div className="mt-2 grid gap-4 lg:grid-cols-[1fr_auto]">
       <div>
-        <p className="ink-soft mb-2 text-xs">Type each answer and its clue. The grid is laid out for you; words that can&apos;t cross another word are left out.</p>
+        <p className="ink-soft mb-2 text-xs">Type each answer and its clue, and choose whether it goes across or down (or either way). The grid is laid out for you, keeping each word the way you chose; a word that can&apos;t cross another word that way is left out, so try turning a word the other way.</p>
         <div className="space-y-2">
           {entries.map((e, i) => (
-            <div key={i} className="flex gap-2">
+            // On a phone the clue takes its own line under the answer and its direction.
+            <div key={i} className="flex flex-wrap gap-2 sm:flex-nowrap">
               <input value={e.answer} onChange={ev => update(i, 'answer', ev.target.value.toUpperCase())} className="input w-36 shrink-0 font-mono uppercase" placeholder="ANSWER" />
-              <input value={e.clue} onChange={ev => update(i, 'clue', ev.target.value)} className="input" placeholder="Clue" />
+              <input value={e.clue} onChange={ev => update(i, 'clue', ev.target.value)} className="input order-last min-w-0 basis-full sm:order-none sm:basis-auto" placeholder="Clue" />
+              <select
+                value={e.direction || ''}
+                onChange={ev => setDirection(i, ev.target.value)}
+                className="input w-28 flex-1 shrink-0 sm:flex-none"
+                aria-label={`Direction of word ${i + 1}`}
+              >
+                <option value="across">Across</option>
+                <option value="down">Down</option>
+                <option value="">Either</option>
+              </select>
               <button type="button" onClick={() => setEntries(entries.filter((_, j) => j !== i))} className="btn-ghost btn-sm !px-2.5" aria-label="Remove word">×</button>
             </div>
           ))}
@@ -347,7 +362,7 @@ function CrosswordEditor({ quiz }: { quiz: AdminQuiz }) {
         {preview.puzzle ? <MiniGrid puzzle={preview.puzzle} /> : <p className="ink-soft text-sm italic">Add words to see the grid</p>}
         {preview.unplaced.length > 0 && (
           <p className="mt-2 max-w-[220px] text-center text-xs text-amber-700 dark:text-amber-300">
-            Doesn&apos;t fit: {preview.unplaced.join(', ')}. Try words that share letters.
+            Doesn&apos;t fit: {preview.unplaced.join(', ')}. Try turning a word the other way, or words that share letters.
           </p>
         )}
       </div>
