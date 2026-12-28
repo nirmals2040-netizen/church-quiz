@@ -1,6 +1,6 @@
 import { createClient, Client } from '@libsql/client';
 import { rescoreQuiz } from './rescore';
-import { buildCrossword, cleanLetters, crosswordAllCorrect, crosswordWordsRight, entriesFromPuzzle, isValidPuzzle, puzzleMatchesClues, PRACTICE_CROSSWORD, QUIZ3_CROSSWORD, QUIZ4_CROSSWORD, QUIZ5_CROSSWORD, SAMPLE_CROSSWORD } from './crossword';
+import { type CrosswordClue, type PuzzleData, buildCrossword, cleanLetters, crosswordAllCorrect, crosswordWordsRight, entriesFromPuzzle, isValidPuzzle, puzzleMatchesClues, PRACTICE_CROSSWORD, QUIZ3_CROSSWORD, QUIZ4_CROSSWORD, QUIZ5_CROSSWORD, SAMPLE_CROSSWORD } from './crossword';
 
 let db: Client | null = null;
 
@@ -512,6 +512,7 @@ async function setupDb() {
   await renameTeams(db);
   await nameCheckpoints(db);
   await remarkCrosswords(db);
+  await dropPracticeClueVerses(db);
 
   return db;
 }
@@ -614,6 +615,29 @@ async function remarkCrosswords(db: Client) {
     return [{ sql: 'UPDATE crossword_progress SET completed = ?, score = ? WHERE id = ?', args: [crosswordAllCorrect(puzzle, clean) ? 1 : 0, crosswordWordsRight(puzzle, clean), Number(row.id)] }];
   });
   await db.batch([...updates, "INSERT INTO settings (key, value) VALUES ('crossword_remark_2', '1') ON CONFLICT(key) DO NOTHING"], 'write');
+}
+
+/**
+ * Takes the verse references off the end of the practice crossword's clues, once. Only the clue
+ * text changes, so the layout and everyone's letters stay as they are.
+ */
+async function dropPracticeClueVerses(db: Client) {
+  const done = await db.execute("SELECT value FROM settings WHERE key = 'practice_clue_verses_dropped'");
+  if (done.rows.length) return;
+  const rows = await db.execute('SELECT cp.quiz_id, cp.puzzle_data FROM crossword_puzzles cp JOIN quizzes q ON q.id = cp.quiz_id WHERE q.is_practice = 1');
+  const updates = rows.rows.flatMap(row => {
+    let puzzle: PuzzleData;
+    try {
+      puzzle = JSON.parse(String(row.puzzle_data));
+    } catch {
+      return [];
+    }
+    if (!isValidPuzzle(puzzle)) return [];
+    const strip = (c: CrosswordClue) => ({ ...c, clue: c.clue.replace(/\s*\((?:Exodus|Ex\.?)\s+[^)]*\)\s*$/, '') });
+    const next = { ...puzzle, across: puzzle.across.map(strip), down: puzzle.down.map(strip) };
+    return [{ sql: 'UPDATE crossword_puzzles SET puzzle_data = ? WHERE quiz_id = ?', args: [JSON.stringify(next), Number(row.quiz_id)] }];
+  });
+  await db.batch([...updates, "INSERT INTO settings (key, value) VALUES ('practice_clue_verses_dropped', '1') ON CONFLICT(key) DO NOTHING"], 'write');
 }
 
 /** The practice quiz's content: Exodus 1-4, worded as in the NIV (the quiz links to the NIV). */

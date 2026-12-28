@@ -6,6 +6,7 @@ import { GearIcon, PeopleIcon, TrophyIcon } from '@/components/ui/icons';
 import Link from 'next/link';
 import { LogoutButton } from '@/components/LogoutButton';
 import { JourneyMap, type JourneyQuiz } from '@/components/journey/JourneyMap';
+import { PracticeStart } from '@/components/journey/PracticeStart';
 import { ThemeToggle } from '@/components/journey/ThemeToggle';
 import { BurningBush } from '@/components/BurningBush';
 
@@ -89,7 +90,7 @@ export default async function HomePage() {
       ? db.execute('SELECT COUNT(*) AS n FROM users WHERE is_approved = 0 OR reset_requested_at IS NOT NULL')
       : Promise.resolve(null),
     getSetting(db, 'team_scores_shown'),
-    db.execute('SELECT id, title, marks_unlocked FROM quizzes WHERE is_practice = 1 AND is_unlocked = 1 ORDER BY id LIMIT 1'),
+    db.execute('SELECT id, title, passage_ref, marks_unlocked FROM quizzes WHERE is_practice = 1 AND is_unlocked = 1 ORDER BY id LIMIT 1'),
   ]);
 
   const ids = (rows: typeof crosswords.rows) => new Set(rows.map(r => Number(r.quiz_id)));
@@ -132,6 +133,7 @@ export default async function HomePage() {
         return {
           id,
           title: String(practice.rows[0].title),
+          passageRef: String(practice.rows[0].passage_ref),
           submission,
           score:
             submission && Number(practice.rows[0].marks_unlocked) === 1
@@ -205,6 +207,7 @@ export default async function HomePage() {
         <PracticeBanner
           quizId={practiceQuiz.id}
           title={practiceQuiz.title}
+          passageRef={practiceQuiz.passageRef}
           quizDone={Boolean(practiceQuiz.submission)}
           learningDone={learningDone.has(practiceQuiz.id)}
           hasCrossword={hasPuzzle.has(practiceQuiz.id)}
@@ -219,7 +222,7 @@ export default async function HomePage() {
 }
 
 /** The practice run: a quiz to try the app with. It isn't on the map and never counts for anyone's marks. */
-function PracticeBanner(p: { quizId: number; title: string; quizDone: boolean; learningDone: boolean; hasCrossword: boolean; crosswordDone: boolean; score?: number }) {
+function PracticeBanner(p: { quizId: number; title: string; passageRef: string; quizDone: boolean; learningDone: boolean; hasCrossword: boolean; crosswordDone: boolean; score?: number }) {
   const next = !p.quizDone
     ? { href: `/quiz/${p.quizId}`, label: 'Start the practice' }
     : !p.learningDone
@@ -245,7 +248,9 @@ function PracticeBanner(p: { quizId: number; title: string; quizDone: boolean; l
           <Link href="/leaderboard/practice" className="btn-ghost btn-sm whitespace-nowrap">
             Practice leaderboard
           </Link>
-          {next ? (
+          {!p.quizDone ? (
+            <PracticeStart quizId={p.quizId} title={p.title} passageRef={p.passageRef} />
+          ) : next ? (
             <Link href={next.href} className="btn-sea whitespace-nowrap px-5 py-2">
               {next.label}
             </Link>
