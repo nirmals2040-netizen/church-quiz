@@ -267,17 +267,17 @@ export const SAMPLE_CROSSWORD: WordEntry[] = [
 
 /** A crossword for Quiz 3 (Exodus 9-12). */
 export const QUIZ3_CROSSWORD: WordEntry[] = [
-  { answer: 'FIRSTBORN', clue: 'At midnight the LORD struck down every ___ in the land of Egypt (Exodus 12:29)' },
-  { answer: 'DARKNESS', clue: 'The ninth plague: thick ___ over all Egypt for three days (Exodus 10:22)' },
-  { answer: 'PASSOVER', clue: '"It is the LORD\'s ___" (Exodus 12:11)' },
-  { answer: 'LOCUSTS', clue: 'The eighth plague, brought by an east wind (Exodus 10:13)' },
-  { answer: 'HYSSOP', clue: 'Plant dipped in the blood to strike the lintel and doorposts (Exodus 12:22)' },
-  { answer: 'GOSHEN', clue: 'The only land where there was no hail (Exodus 9:26)' },
-  { answer: 'SUCCOTH', clue: 'The Israelites journeyed from Rameses to ___ (Exodus 12:37)' },
-  { answer: 'BLOOD', clue: 'Put on the doorposts as a sign, so the LORD would pass over (Exodus 12:13)' },
-  { answer: 'BOILS', clue: 'Sores that broke out on people and animals from the soot of the furnace (Exodus 9:10)' },
-  { answer: 'LAMB', clue: 'Each household took one, without blemish, on the tenth day (Exodus 12:3-5)' },
-  { answer: 'HAIL', clue: 'The seventh plague, with fire running along the ground (Exodus 9:23)' },
+  { answer: 'FIRSTBORN', clue: 'At midnight the LORD struck down every ___ in the land of Egypt' },
+  { answer: 'DARKNESS', clue: 'The ninth plague: thick ___ over all Egypt for three days' },
+  { answer: 'PASSOVER', clue: '"It is the LORD\'s ___"' },
+  { answer: 'LOCUSTS', clue: 'The eighth plague, brought by an east wind' },
+  { answer: 'HYSSOP', clue: 'Plant dipped in the blood to strike the lintel and doorposts' },
+  { answer: 'GOSHEN', clue: 'The only land where there was no hail' },
+  { answer: 'SUCCOTH', clue: 'The Israelites journeyed from Rameses to ___' },
+  { answer: 'BLOOD', clue: 'Put on the doorposts as a sign, so the LORD would pass over' },
+  { answer: 'BOILS', clue: 'Sores that broke out on people and animals from the soot of the furnace' },
+  { answer: 'LAMB', clue: 'Each household took one, without blemish, on the tenth day' },
+  { answer: 'HAIL', clue: 'The seventh plague, with fire running along the ground' },
 ];
 
 /** A crossword for the practice quiz (Exodus 1-4, NIV wording). Clues give no verse references. */
@@ -296,30 +296,30 @@ export const PRACTICE_CROSSWORD: WordEntry[] = [
 
 /** A crossword for Quiz 4 (Exodus 13-16). */
 export const QUIZ4_CROSSWORD: WordEntry[] = [
-  { answer: 'CORIANDER', clue: 'Manna was like ___ seed, white (Exodus 16:31)' },
-  { answer: 'CHARIOTS', clue: 'Pharaoh took six hundred chosen ___ to pursue Israel (Exodus 14:7)' },
-  { answer: 'SABBATH', clue: 'No manna fell on the seventh day, a ___ to the LORD (Exodus 16:25-26)' },
-  { answer: 'PILLAR', clue: 'A ___ of cloud by day and of fire by night (Exodus 13:21)' },
-  { answer: 'JOSEPH', clue: 'Moses took the bones of ___ with him (Exodus 13:19)' },
-  { answer: 'MIRIAM', clue: 'The prophetess who took a tambourine and led the women in song (Exodus 15:20)' },
-  { answer: 'MARAH', clue: 'Place where the water was too bitter to drink (Exodus 15:23)' },
-  { answer: 'MANNA', clue: 'Bread from heaven that Israel gathered each morning (Exodus 16:31)' },
-  { answer: 'ELIM', clue: 'Camp with twelve springs and seventy palm trees (Exodus 15:27)' },
-  { answer: 'OMER', clue: 'Measure of manna to gather for each person (Exodus 16:16)' },
+  { answer: 'CORIANDER', clue: 'Manna was like ___ seed, white' },
+  { answer: 'CHARIOTS', clue: 'Pharaoh took six hundred chosen ___ to pursue Israel' },
+  { answer: 'SABBATH', clue: 'No manna fell on the seventh day, a ___ to the LORD' },
+  { answer: 'PILLAR', clue: 'A ___ of cloud by day and of fire by night' },
+  { answer: 'JOSEPH', clue: 'Moses took the bones of ___ with him' },
+  { answer: 'MIRIAM', clue: 'The prophetess who took a tambourine and led the women in song' },
+  { answer: 'MARAH', clue: 'Place where the water was too bitter to drink' },
+  { answer: 'MANNA', clue: 'Bread from heaven that Israel gathered each morning' },
+  { answer: 'ELIM', clue: 'Camp with twelve springs and seventy palm trees' },
+  { answer: 'OMER', clue: 'Measure of manna to gather for each person' },
 ];
 
 /** A crossword for Quiz 5 (Exodus 17-20). */
 export const QUIZ5_CROSSWORD: WordEntry[] = [
-  { answer: 'ZIPPORAH', clue: 'Moses\' wife, brought back to him by her father (Exodus 18:2)' },
-  { answer: 'TRUMPET', clue: 'A very loud ___ blast came from the thick cloud on the mountain (Exodus 19:16)' },
-  { answer: 'GERSHOM', clue: 'Moses\' son, named because "I have been a sojourner in a foreign land" (Exodus 18:3)' },
-  { answer: 'MERIBAH', clue: 'Massah and ___, where Israel tested the LORD (Exodus 17:7)' },
-  { answer: 'AMALEK', clue: 'Came and fought with Israel at Rephidim (Exodus 17:8)' },
-  { answer: 'JOSHUA', clue: 'Chose men and fought the battle while Moses stood on the hill (Exodus 17:9-10)' },
-  { answer: 'JETHRO', clue: 'Priest of Midian, Moses\' father-in-law, who advised him to appoint judges (Exodus 18:1, 18:21)' },
-  { answer: 'EAGLES', clue: '"I bore you on ___\' wings and brought you to myself" (Exodus 19:4)' },
-  { answer: 'SINAI', clue: 'The mountain where the LORD came down in fire (Exodus 19:18)' },
-  { answer: 'COVET', clue: 'The tenth commandment: you shall not ___ (Exodus 20:17)' },
-  { answer: 'ROCK', clue: 'Moses struck it at Horeb and water came out (Exodus 17:6)' },
-  { answer: 'HUR', clue: 'He and Aaron held up Moses\' hands (Exodus 17:12)' },
+  { answer: 'ZIPPORAH', clue: 'Moses\' wife, brought back to him by her father' },
+  { answer: 'TRUMPET', clue: 'A very loud ___ blast came from the thick cloud on the mountain' },
+  { answer: 'GERSHOM', clue: 'Moses\' son, named because "I have been a sojourner in a foreign land"' },
+  { answer: 'MERIBAH', clue: 'Massah and ___, where Israel tested the LORD' },
+  { answer: 'AMALEK', clue: 'Came and fought with Israel at Rephidim' },
+  { answer: 'JOSHUA', clue: 'Chose men and fought the battle while Moses stood on the hill' },
+  { answer: 'JETHRO', clue: 'Priest of Midian, Moses\' father-in-law, who advised him to appoint judges' },
+  { answer: 'EAGLES', clue: '"I bore you on ___\' wings and brought you to myself"' },
+  { answer: 'SINAI', clue: 'The mountain where the LORD came down in fire' },
+  { answer: 'COVET', clue: 'The tenth commandment: you shall not ___' },
+  { answer: 'ROCK', clue: 'Moses struck it at Horeb and water came out' },
+  { answer: 'HUR', clue: 'He and Aaron held up Moses\' hands' },
 ];
